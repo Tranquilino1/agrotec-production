@@ -1,6 +1,13 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  experimental: {
+    // Incluye el modelo local ONNX en la función /api/diagnose de Vercel.
+    outputFileTracingIncludes: {
+      '/api/diagnose': ['./models/agrotec-local.onnx'],
+    },
+    serverComponentsExternalPackages: ['onnxruntime-node', 'sharp'],
+  },
   images: {
     domains: ['localhost', 'supabase.co'],
   },

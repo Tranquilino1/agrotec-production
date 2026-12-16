@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { executeTurso } from '@/lib/turso';
 import { getServiceSupabase } from '@/lib/supabase';
 import { diagnoseWithFreeProviders } from '@/lib/ai-diagnosis';
+import { diagnoseWithLocalModel, LOCAL_MODEL_NAME } from '@/lib/local-diagnosis';
 
 export async function POST(req: NextRequest) {
   try {
@@ -11,6 +12,7 @@ export async function POST(req: NextRequest) {
     const province = (formData.get('province') as string) || 'Bioko Norte';
     const organ = (formData.get('organ') as string) || 'fruit';
     const isDemo = formData.get('is_demo') === 'true';
+    const forceLocal = isDemo && formData.get('force_local') === 'true';
 
     if (!imageFile) {
       return NextResponse.json({ error: 'No se ha proporcionado ninguna imagen' }, { status: 400 });
@@ -128,7 +130,9 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
     let diagnosticResult: any;
     let aiProvider = 'unknown';
     let aiModel = 'unknown';
+    let usedLocalModel = false;
     try {
+      if (forceLocal) throw new Error('force_local (verificación del modelo local)');
       const aiResult = await diagnoseWithFreeProviders({
         prompt: `${systemPrompt}\n\nPor favor analiza la imagen adjunta y devuelve ÚNICAMENTE el JSON requerido:`,
         base64Image,
@@ -138,14 +142,23 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
       aiProvider = aiResult.provider;
       aiModel = aiResult.model;
     } catch (aiError: any) {
-      return NextResponse.json(
-        {
-          error: 'El escáner de IA no está disponible ahora mismo o agotó la cuota gratuita. Inténtalo más tarde; no se descontó ningún escaneo.',
-          detail: aiError?.message || 'Proveedor de IA no disponible',
-          requires_subscription: false,
-        },
-        { status: 503 },
-      );
+      // Último fallback: modelo local alojado en Vercel (sin cuota ni claves).
+      try {
+        const local = await diagnoseWithLocalModel(buffer, organ);
+        diagnosticResult = local.data;
+        aiProvider = 'local_model';
+        aiModel = LOCAL_MODEL_NAME;
+        usedLocalModel = true;
+      } catch (localError: any) {
+        return NextResponse.json(
+          {
+            error: 'El escáner de IA no está disponible ahora mismo o agotó la cuota gratuita. Inténtalo más tarde; no se descontó ningún escaneo.',
+            detail: localError?.message || aiError?.message || 'Proveedor de IA no disponible',
+            requires_subscription: false,
+          },
+          { status: 503 },
+        );
+      }
     }
 
     // 5. Guardar diagnóstico en TURSO (Base de datos primaria de 9 GB)
@@ -175,7 +188,7 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
       );
 
       // Descontar escaneo solo si no es demo y no tiene suscripción activa
-      if (!isDemo && !isSubscribed && freeLeft > 0) {
+      if (!isDemo && !isSubscribed && !usedLocalModel && freeLeft > 0) {
         await executeTurso(
           'UPDATE profiles SET free_scans_remaining = MAX(0, free_scans_remaining - 1) WHERE phone_number = ?;',
           [cleanPhone]
@@ -219,7 +232,8 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
       success: true,
       data: diagnosticResult,
       diagnosis_id: diagnosisId,
-      quota_remaining: isSubscribed ? 'Ilimitado (Suscripción Activa)' : isDemo ? freeLeft : Math.max(0, freeLeft - 1),
+      quota_remaining: isSubscribed ? 'Ilimitado (Suscripción Activa)' : isDemo || usedLocalModel ? freeLeft : Math.max(0, freeLeft - 1),
+      diagnosis_mode: usedLocalModel ? 'local_model' : 'api_cascade',
       ai_provider: aiProvider,
       ai_model: aiModel
     });
