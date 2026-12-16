@@ -42,11 +42,11 @@ export async function POST(req: NextRequest) {
 
     const clientId = cleanText((body as any).client_id, 80) || 'android';
     const ip = clientIp(req);
-    if (!(await rateLimit(`assistant:min:${ip}:${clientId}`, 6, 60))) return tooMany();
-    if (!(await rateLimit(`assistant:day:${ip}:${clientId}`, 40, 86400))) return tooMany();
+    if (!(await rateLimit(`assistant:min:${ip}:${clientId}`, 30, 60))) return tooMany();
+    // Unlimited mode: no daily assistant cap.
     const now = Date.now();
     const recent = (recentByClient.get(clientId) || []).filter((t) => now - t < 60_000);
-    if (recent.length >= 12) {
+    if (recent.length >= 60) {
       return NextResponse.json(
         { error: 'Has hecho muchas consultas seguidas. Espera un minuto e inténtalo de nuevo.' },
         { status: 429 },
