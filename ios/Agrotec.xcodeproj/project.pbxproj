@@ -171,7 +171,7 @@
 			name = Release;
 		};
 		A00000000000000000000050 /* Build configuration list for PBXNativeTarget "Agrotec" */ = {
-			isa = XCBuildConfigurationList;
+			isa = XCConfigurationList;
 			buildConfigurations = (
 				A00000000000000000000072 /* Debug */,
 				A00000000000000000000073 /* Release */,
@@ -180,7 +180,7 @@
 			defaultConfigurationName = Release;
 		};
 		A00000000000000000000051 /* Build configuration list for PBXProject "Agrotec" */ = {
-			isa = XCBuildConfigurationList;
+			isa = XCConfigurationList;
 			buildConfigurations = (
 				A00000000000000000000070 /* Debug */,
 				A00000000000000000000071 /* Release */,
