@@ -77,13 +77,13 @@ export default function AdminDashboard() {
           <div className="w-12 h-12 rounded-2xl overflow-hidden shadow-lg border border-white/20 bg-emerald-950 flex-shrink-0">
             <img 
               src="/icons/app-icon-3d.png" 
-              alt="Agrónomo 3D Icon" 
+              alt="Agrotec 3D Icon"
               className="w-full h-full object-cover"
             />
           </div>
           <div>
             <h1 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-emerald-400 via-teal-300 to-sky-400">
-              Agrónomo GE — Panel Administrativo
+              Agrotec — Panel Administrativo
             </h1>
             <p className="text-xs text-slate-400">Control de Usuarios, Diagnósticos Fitosanitarios y Tarjetas Prepago</p>
           </div>

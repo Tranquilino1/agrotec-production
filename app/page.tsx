@@ -100,7 +100,7 @@ const PLANT_ORGANS = [
   { id: 'plant', name: 'Árbol Entero', icon: '🌳' },
 ];
 
-export default function AgronomoPwaApp() {
+export default function AgrotecPwaApp() {
   const [activeTab, setActiveTab] = useState<'farmer' | 'admin'>('farmer');
   const [mobileTab, setMobileTab] = useState<'scan' | 'calc' | 'guide' | 'install'>('scan');
   const [selectedCrop, setSelectedCrop] = useState<string>('cacao');
@@ -158,8 +158,8 @@ export default function AgronomoPwaApp() {
       if ('caches' in window) {
         caches.keys().then((names) => {
           names.forEach((name) => {
-            if (name !== 'agronomo-ge-cache-v3.3.0') {
-              console.log('[Agrónomo PWA] Purgando caché anterior:', name);
+            if (name !== 'agrotec-cache-v3.3.1') {
+              console.log('[Agrotec PWA] Purgando caché anterior:', name);
               caches.delete(name);
             }
           });
@@ -168,10 +168,10 @@ export default function AgronomoPwaApp() {
 
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/sw.js').then((reg) => {
-          console.log('[Agrónomo PWA] Service Worker activo v3.3.0:', reg.scope);
+          console.log('[Agrotec PWA] Service Worker activo v3.3.0:', reg.scope);
           reg.update();
         }).catch((err) => {
-          console.error('[Agrónomo PWA] Error SW:', err);
+          console.error('[Agrotec PWA] Error SW:', err);
         });
       }
     }
@@ -308,7 +308,7 @@ export default function AgronomoPwaApp() {
         ? `• Modo Agroecológico: ${diagnosticResult.treatments?.organic_home?.title || 'Preparado local'}\n• Dosis: ${diagnosticResult.treatments?.organic_home?.dosage_backpack_15L || 'Ver ficha'}\n`
         : `• Materia Activa: ${diagnosticResult.treatments?.chemical_commercial?.active_ingredient || 'Fungicida cúprico'}\n• Dosis Mochila 15L: ${diagnosticResult.treatments?.chemical_commercial?.dosage_backpack_15L || '4 cucharadas soperas (40g)'}\n• Plazo de Carencia: ${diagnosticResult.treatments?.safety?.phi_days || 14} días\n`) +
       `\n` +
-      `📲 *Ficha en línea:* https://agronomo-ge.vercel.app\n` +
+      `📲 *Ficha en línea:* https://agrotec-production.vercel.app\n` +
       `_¿Confirma este diagnóstico y tratamiento, Ingeniero?_`;
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
   };
@@ -359,13 +359,13 @@ export default function AgronomoPwaApp() {
             <div className="relative w-9 h-9 rounded-xl overflow-hidden shadow border border-white/20 bg-emerald-950 flex-shrink-0">
               <img 
                 src="/icons/app-icon-3d.png" 
-                alt="Agrónomo 3D Icon" 
+                alt="Agrotec 3D Icon"
                 className="w-full h-full object-cover"
               />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <h1 className="font-extrabold text-sm tracking-tight text-white leading-none">Agrónomo</h1>
+                <h1 className="font-extrabold text-sm tracking-tight text-white leading-none">Agrotec</h1>
                 <span className="text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-1.5 py-0.2 rounded-full">
                   GE 🇬🇶
                 </span>
@@ -1079,7 +1079,7 @@ export default function AgronomoPwaApp() {
                       </span>
                     </div>
                     <h2 className="text-sm font-bold text-white leading-tight">
-                      Instala Agrónomo en tu Teléfono
+                      Instala Agrotec en tu Teléfono
                     </h2>
                     <p className="text-[11px] text-slate-300 leading-relaxed">
                       Descarga directa de la aplicación nativa firmada (.apk) para uso con baja cobertura en parcelas.
@@ -1087,8 +1087,8 @@ export default function AgronomoPwaApp() {
 
                     <div className="flex items-center gap-2 pt-1">
                       <a
-                        href="/Agronomo.apk"
-                        download="Agronomo.apk"
+                        href="/Agrotec_3.1.apk"
+                        download="Agrotec_3.1.apk"
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-lg transition-all active:scale-95"
                       >
                         <Download className="w-3.5 h-3.5" />
@@ -1173,7 +1173,7 @@ export default function AgronomoPwaApp() {
                     <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0 transition duration-300 group-open:-rotate-180" />
                   </summary>
                   <p className="mt-2 text-[11px] leading-relaxed text-slate-300">
-                    Agrónomo GE calibra las dosis para mochilas pulverizadoras de espalda de 15 Litros, indicando la cantidad exacta en cucharadas soperas o tapones para evitar quemar la cosecha.
+                    Agrotec calibra las dosis para mochilas pulverizadoras de espalda de 15 Litros, indicando la cantidad exacta en cucharadas soperas o tapones para evitar quemar la cosecha.
                   </p>
                 </details>
 
@@ -1198,7 +1198,7 @@ export default function AgronomoPwaApp() {
                   <span>🔄 Limpiar Caché y Actualizar App</span>
                 </button>
                 <p className="text-[10px] text-slate-500">
-                  Agrónomo GE v3.3.0 • Plantix UX Pro • Guinea Ecuatorial
+                  Agrotec v3.3.0 • Plantix UX Pro • Guinea Ecuatorial
                 </p>
               </div>
             </div>
@@ -1345,13 +1345,13 @@ export default function AgronomoPwaApp() {
             <div className="w-12 h-12 rounded-2xl overflow-hidden shadow-lg border border-white/20 bg-emerald-950">
               <img 
                 src="/icons/app-icon-3d.png" 
-                alt="Agrónomo App Icon" 
+                alt="Agrotec App Icon"
                 className="w-full h-full object-cover"
               />
             </div>
 
             <div>
-              <h3 className="font-extrabold text-base text-white">Instalar Agrónomo GE</h3>
+              <h3 className="font-extrabold text-base text-white">Instalar Agrotec</h3>
               <p className="text-xs text-slate-300 mt-1">
                 Apunta con la cámara de tu teléfono al código QR para iniciar la descarga automática de la APK.
               </p>
@@ -1361,15 +1361,15 @@ export default function AgronomoPwaApp() {
             <div className="bg-white p-4 rounded-3xl shadow-2xl border-4 border-emerald-400/50">
               <img 
                 src="/qr-apk.svg" 
-                alt="Código QR APK Agrónomo" 
+                alt="Código QR APK Agrotec"
                 className="w-52 h-52 object-contain"
               />
             </div>
 
             <div className="w-full space-y-2 pt-1">
               <a
-                href="/Agronomo.apk"
-                download="Agronomo.apk"
+                href="/Agrotec_3.1.apk"
+                download="Agrotec_3.1.apk"
                 className="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-1.5"
               >
                 <Download className="w-4 h-4" />
@@ -1377,7 +1377,7 @@ export default function AgronomoPwaApp() {
               </a>
 
               <p className="text-[10px] text-slate-400 font-mono">
-                URL: https://agronomo-ge.vercel.app/Agronomo.apk
+                URL: https://agrotec-production.vercel.app/Agrotec_3.1.apk
               </p>
             </div>
           </div>

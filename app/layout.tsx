@@ -5,13 +5,13 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export const metadata: Metadata = {
-  title: 'Agrónomo - IA Agrícola Guinea Ecuatorial',
+  title: 'Agrotec - IA Agrícola Guinea Ecuatorial',
   description: 'Diagnóstico inteligente de cultivos, plagas y enfermedades botánicas para Guinea Ecuatorial con IA Vision y almacenamiento Turso Cloud.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Agrónomo GE'
+    title: 'Agrotec'
   },
   icons: {
     icon: '/icons/app-icon-3d.png',
@@ -32,7 +32,7 @@ const jsonLd = {
   '@graph': [
     {
       '@type': 'SoftwareApplication',
-      'name': 'Agrónomo GE',
+      'name': 'Agrotec',
       'operatingSystem': 'Android, Web, PWA',
       'applicationCategory': 'BusinessApplication',
       'offers': {
@@ -44,14 +44,14 @@ const jsonLd = {
     },
     {
       '@type': 'LocalBusiness',
-      'name': 'Agrónomo Guinea Ecuatorial',
+      'name': 'Agrotec Guinea Ecuatorial',
       'areaServed': {
         '@type': 'Country',
         'name': 'Equatorial Guinea'
       },
       'currenciesAccepted': 'XAF',
       'paymentAccepted': 'Tarjetas Prepago Rasca, Efectivo en Cooperativas',
-      'url': 'https://agronomo-ge.vercel.app'
+      'url': 'https://agrotec-production.vercel.app'
     },
     {
       '@type': 'FAQPage',
@@ -61,15 +61,15 @@ const jsonLd = {
           'name': '¿Cómo diagnosticar enfermedades de plantas en Guinea Ecuatorial?',
           'acceptedAnswer': {
             '@type': 'Answer',
-            'text': 'Con la aplicación Agrónomo GE, solo enfocas la cámara en la hoja o fruto del cultivo (cacao, yuca, plátano, café, palma) y la inteligencia artificial identifica la patología y prescribe tratamientos ecológicos y químicos accesibles en Guinea Ecuatorial.'
+            'text': 'Con la aplicación Agrotec, solo enfocas la cámara en la hoja o fruto del cultivo (cacao, yuca, plátano, café, palma) y la inteligencia artificial identifica la patología y prescribe tratamientos ecológicos y químicos accesibles en Guinea Ecuatorial.'
           }
         },
         {
           '@type': 'Question',
-          'name': '¿Cómo comprar tarjetas prepago de Agrónomo en FCFA?',
+          'name': '¿Cómo comprar tarjetas prepago de Agrotec en FCFA?',
           'acceptedAnswer': {
             '@type': 'Answer',
-            'text': 'Las tarjetas rasca prepago de Agrónomo GE están disponibles en Francos CFA desde 2.000 FCFA por mes en cooperativas agrícolas y puntos autorizados en Malabo y Bata.'
+            'text': 'Las tarjetas rasca prepago de Agrotec están disponibles en Francos CFA desde 2.000 FCFA por mes en cooperativas agrícolas y puntos autorizados en Malabo y Bata.'
           }
         }
       ]
