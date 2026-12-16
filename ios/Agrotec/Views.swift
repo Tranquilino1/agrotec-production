@@ -3,17 +3,27 @@ import SwiftUI
 import UIKit
 
 extension Color {
-    static let forest = Color(red: 0.03, green: 0.28, blue: 0.16)
+    static let forest = Color(red: 0.02, green: 0.22, blue: 0.13)
+    static let deepForest = Color(red: 0.01, green: 0.13, blue: 0.08)
     static let leaf = Color(red: 0.10, green: 0.55, blue: 0.28)
+    static let mint = Color(red: 0.62, green: 0.92, blue: 0.70)
     static let gold = Color(red: 0.98, green: 0.72, blue: 0.16)
     static let cream = Color(red: 0.98, green: 0.96, blue: 0.90)
+}
+
+enum ScanMode: String, CaseIterable, Identifiable {
+    case diagnose = "Diagnosticar"
+    case identify = "Identificar"
+    var id: String { rawValue }
 }
 
 struct LogoView: View {
     var size: CGFloat = 52
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.28).fill(Color.forest)
+            RoundedRectangle(cornerRadius: size * 0.28)
+                .fill(LinearGradient(colors: [.forest, .leaf], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .shadow(color: .forest.opacity(0.35), radius: 10, y: 5)
             Image(systemName: "leaf.fill").foregroundStyle(.white).font(.system(size: size * 0.42, weight: .bold))
             VStack {
                 HStack { corner; Spacer(); corner.rotationEffect(.degrees(90)) }
@@ -30,94 +40,205 @@ struct LogoView: View {
     }
 }
 
+/// Hoja 3D ligera: gira en Y y flota, respetando reduced motion.
+struct FloatingLeaf: View {
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @State private var animate = false
+    var body: some View {
+        ZStack {
+            Circle().fill(Color.mint.opacity(0.25)).frame(width: 92, height: 92).blur(radius: 6)
+            Image(systemName: "leaf.fill")
+                .font(.system(size: 58, weight: .bold))
+                .foregroundStyle(LinearGradient(colors: [.mint, .leaf], startPoint: .top, endPoint: .bottom))
+                .shadow(color: .black.opacity(0.35), radius: 12, y: 8)
+                .rotation3DEffect(.degrees(animate ? 24 : -24), axis: (x: 0.25, y: 1, z: 0), perspective: 0.6)
+                .offset(y: animate ? -8 : 8)
+        }
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) { animate = true }
+        }
+    }
+}
+
+struct GlassCard<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        content
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26))
+            .overlay(RoundedRectangle(cornerRadius: 26).stroke(.white.opacity(0.35), lineWidth: 1))
+            .shadow(color: .black.opacity(0.18), radius: 18, y: 10)
+    }
+}
+
 struct ContentView: View {
     @EnvironmentObject var state: AppState
     @State private var tab = 0
+    @State private var scanMode: ScanMode = .diagnose
     @State private var showAssistant = false
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
+
     var body: some View {
-        TabView(selection: $tab) {
-            HomeView(tab: $tab, showAssistant: $showAssistant)
-                .tabItem { Label("Inicio", systemImage: "house.fill") }.tag(0)
-            ScanView()
-                .tabItem { Label("Escanear", systemImage: "viewfinder") }.tag(1)
-            HistoryView()
-                .tabItem { Label("Historial", systemImage: "clock.arrow.circlepath") }.tag(2)
-            ProfileView(showAssistant: $showAssistant)
-                .tabItem { Label("Perfil", systemImage: "person.fill") }.tag(3)
+        ZStack(alignment: .bottom) {
+            Group {
+                switch tab {
+                case 1: ScanView(mode: $scanMode)
+                case 2: HistoryView()
+                case 3: ProfileView(showAssistant: $showAssistant)
+                default: HomeView(tab: $tab, scanMode: $scanMode, showAssistant: $showAssistant)
+                }
+            }
+            .transition(reduceMotion ? .opacity : .asymmetric(
+                insertion: .move(edge: .trailing).combined(with: .opacity),
+                removal: .move(edge: .leading).combined(with: .opacity)))
+            if tab != 1 { floatingNav }
         }
-        .tint(.forest)
+        .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.85), value: tab)
         .sheet(isPresented: $showAssistant) { AssistantView() }
+    }
+
+    private var floatingNav: some View {
+        HStack(spacing: 6) {
+            navButton(0, "Inicio", "house.fill")
+            navButton(2, "Mi finca", "leaf.fill")
+            Button { withAnimation { tab = 1 } } label: {
+                ZStack {
+                    Circle().fill(LinearGradient(colors: [.gold, .orange], startPoint: .top, endPoint: .bottom))
+                        .frame(width: 62, height: 62)
+                        .shadow(color: .gold.opacity(0.55), radius: 14, y: 6)
+                    Image(systemName: "camera.fill").font(.title3.bold()).foregroundStyle(Color.deepForest)
+                }
+            }.offset(y: -16)
+            navButton(3, "Perfil", "person.fill")
+            Button { showAssistant = true } label: {
+                VStack(spacing: 3) {
+                    Image(systemName: "sparkles").font(.headline)
+                    Text("Asistente").font(.caption2.bold())
+                }.foregroundStyle(.white.opacity(0.85)).frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 8)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 30))
+        .overlay(RoundedRectangle(cornerRadius: 30).stroke(.white.opacity(0.3), lineWidth: 1))
+        .shadow(color: .black.opacity(0.25), radius: 20, y: 10)
+        .padding(.horizontal, 18).padding(.bottom, 10)
+    }
+
+    private func navButton(_ index: Int, _ title: String, _ icon: String) -> some View {
+        Button { withAnimation { tab = index } } label: {
+            VStack(spacing: 3) {
+                Image(systemName: icon).font(.headline)
+                Text(title).font(.caption2.bold())
+            }
+            .foregroundStyle(tab == index ? Color.gold : .white.opacity(0.85))
+            .frame(maxWidth: .infinity)
+            .scaleEffect(tab == index ? 1.08 : 1)
+        }
     }
 }
 
 struct HomeView: View {
     @EnvironmentObject var state: AppState
     @Binding var tab: Int
+    @Binding var scanMode: ScanMode
     @Binding var showAssistant: Bool
+    @State private var tilt: CGSize = .zero
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
+
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    HStack(spacing: 14) {
-                        LogoView()
-                        VStack(alignment: .leading) {
-                            Text("Agrotec").font(.largeTitle.bold()).foregroundStyle(Color.forest)
-                            Text("Guinea Ecuatorial · \(state.province)").foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button { showAssistant = true } label: {
-                            Image(systemName: "bubble.left.and.text.bubble.right.fill")
-                                .font(.title3).padding(14).background(Color.gold).foregroundStyle(Color.forest)
-                                .clipShape(RoundedRectangle(cornerRadius: 16))
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text("¿Qué le pasa\na tu planta?")
-                            .font(.system(size: 42, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
-                        Text("Haz una foto y recibe diagnóstico y tratamiento claro.")
-                            .font(.title3).foregroundStyle(.white.opacity(0.9))
-                        Button { tab = 1 } label: {
-                            HStack { Image(systemName: "camera.fill"); Text("Escanear planta"); Spacer(); Image(systemName: "arrow.right") }
-                                .font(.headline).padding().background(Color.gold).foregroundStyle(Color.forest)
-                                .clipShape(RoundedRectangle(cornerRadius: 18))
-                        }
-                    }
-                    .padding(24)
-                    .background(LinearGradient(colors: [.forest, .leaf], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .clipShape(RoundedRectangle(cornerRadius: 30))
-
-                    Button { showAssistant = true } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: "sparkles").font(.title2)
-                            VStack(alignment: .leading) {
-                                Text("Pregunta a tu asistente").font(.headline)
-                                Text("Tratamiento, dosis, lluvia y prevención").font(.subheadline).foregroundStyle(.secondary)
+            ZStack {
+                Image("HeroCacao").resizable().scaledToFill().ignoresSafeArea()
+                LinearGradient(colors: [.deepForest.opacity(0.25), .deepForest.opacity(0.88)],
+                               startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 20) {
+                        HStack(spacing: 12) {
+                            LogoView(size: 48)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Agrotec").font(.title.bold()).foregroundStyle(.white)
+                                Text("Guinea Ecuatorial · \(state.province)")
+                                    .font(.caption.bold()).foregroundStyle(.white.opacity(0.85))
                             }
-                            Spacer(); Image(systemName: "chevron.right")
-                        }.padding().background(.white).clipShape(RoundedRectangle(cornerRadius: 22))
-                    }.buttonStyle(.plain)
+                            Spacer()
+                            FloatingLeaf().scaleEffect(0.62).frame(width: 58, height: 58)
+                        }
+                        Text("¿Qué le pasa\na tu planta?")
+                            .font(.system(size: 46, weight: .heavy, design: .serif))
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.4), radius: 12, y: 6)
+                        Text("Foto, diagnóstico y tratamiento claro para tu finca.")
+                            .font(.title3).foregroundStyle(.white.opacity(0.92))
 
-                    if let latest = state.history.first {
-                        Text("Diagnóstico reciente").font(.title3.bold()).foregroundStyle(Color.forest)
-                        NavigationLink { ResultView(record: latest) } label: { RecordRow(record: latest) }
-                            .buttonStyle(.plain)
-                    }
-                }.padding(20)
-            }.background(Color.cream).navigationBarHidden(true)
+                        HStack(spacing: 14) {
+                            actionCard("Diagnosticar", "Enfermedad y tratamiento", "stethoscope", .gold) {
+                                scanMode = .diagnose; tab = 1
+                            }
+                            actionCard("Identificar", "Cultivo y órgano", "leaf.fill", .mint) {
+                                scanMode = .identify; tab = 1
+                            }
+                        }
+                        .rotation3DEffect(.degrees(reduceMotion ? 0 : Double(tilt.width) / 14),
+                                          axis: (x: 0, y: 1, z: 0), perspective: 0.7)
+                        .gesture(DragGesture().onChanged { tilt = $0.translation }
+                            .onEnded { _ in withAnimation(.spring()) { tilt = .zero } })
+
+                        GlassCard {
+                            Button { showAssistant = true } label: {
+                                HStack(spacing: 14) {
+                                    Image(systemName: "sparkles").font(.title2).foregroundStyle(Color.gold)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Pregunta a tu asistente").font(.headline).foregroundStyle(.white)
+                                        Text("Dosis, lluvia, riego y prevención")
+                                            .font(.subheadline).foregroundStyle(.white.opacity(0.85))
+                                    }
+                                    Spacer()
+                                    Image(systemName: "arrow.up.right.circle.fill")
+                                        .font(.title2).foregroundStyle(Color.gold)
+                                }.padding(18)
+                            }.buttonStyle(.plain)
+                        }
+
+                        if let latest = state.history.first {
+                            Text("Diagnóstico reciente").font(.title3.bold()).foregroundStyle(.white)
+                            NavigationLink { ResultView(record: latest) } label: { RecordRow(record: latest) }
+                                .buttonStyle(.plain)
+                        }
+                        Spacer(minLength: 110)
+                    }.padding(22)
+                }
+            }.navigationBarHidden(true)
+        }
+    }
+
+    private func actionCard(_ title: String, _ subtitle: String, _ icon: String,
+                            _ accent: Color, action: @escaping () -> Void) -> some View {
+        GlassCard {
+            Button(action: action) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Image(systemName: icon).font(.title).foregroundStyle(accent)
+                    Text(title).font(.title3.bold()).foregroundStyle(.white)
+                    Text(subtitle).font(.caption).foregroundStyle(.white.opacity(0.85))
+                        .multilineTextAlignment(.leading)
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
+            }.buttonStyle(.plain)
         }
     }
 }
 
 struct ScanView: View {
     @EnvironmentObject var state: AppState
+    @Binding var mode: ScanMode
     @StateObject private var camera = CameraModel()
     @State private var organ: Organ = .leaf
     @State private var captured: UIImage?
     @State private var pickerItem: PhotosPickerItem?
     @State private var analyzing = false
+    @State private var analyzingImage: UIImage?
     @State private var error: String?
     @State private var result: DiagnosisRecord?
+    @State private var shutterFlash = false
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     var body: some View {
         ZStack {
@@ -128,62 +249,85 @@ struct ScanView: View {
                         .ignoresSafeArea()
                         .onTapGesture { location in camera.focus(at: location, in: geo.size) }
                 }
+            } else {
+                Image("HeroCacao").resizable().scaledToFill().ignoresSafeArea()
+                Color.black.opacity(0.45).ignoresSafeArea()
             }
+            LinearGradient(colors: [.black.opacity(0.55), .clear, .black.opacity(0.65)],
+                           startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+
             VStack(spacing: 14) {
                 HStack {
-                    Text("Agrotec").font(.title2.bold()).foregroundStyle(.white)
+                    LogoView(size: 40)
+                    Text(mode.rawValue).font(.title2.bold()).foregroundStyle(.white)
                     Spacer()
                     Button { camera.toggleTorch() } label: {
                         Image(systemName: camera.torchOn ? "bolt.fill" : "bolt.slash.fill")
-                            .padding(12).background(.black.opacity(0.45)).foregroundStyle(.white).clipShape(Circle())
+                            .padding(12).background(.ultraThinMaterial).foregroundStyle(.white).clipShape(Circle())
                     }
                 }
+                HStack(spacing: 6) {
+                    ForEach(ScanMode.allCases) { item in
+                        Button(item.rawValue) { withAnimation(.spring()) { mode = item } }
+                            .font(.subheadline.bold()).padding(.horizontal, 18).padding(.vertical, 10)
+                            .background(mode == item ? Color.gold : Color.black.opacity(0.4))
+                            .foregroundStyle(mode == item ? Color.deepForest : .white)
+                            .clipShape(Capsule())
+                    }
+                }
+                .padding(5).background(.ultraThinMaterial, in: Capsule())
+
                 HStack(spacing: 8) {
                     ForEach(Organ.allCases) { item in
-                        Button(item.label) { organ = item }
+                        Button(item.label) { withAnimation { organ = item } }
                             .font(.subheadline.bold()).padding(.horizontal, 14).padding(.vertical, 9)
                             .background(organ == item ? Color.leaf : Color.black.opacity(0.45))
                             .foregroundStyle(.white).clipShape(Capsule())
+                            .scaleEffect(organ == item ? 1.06 : 1)
                     }
                 }
                 Spacer()
                 FrameOverlay().frame(width: 300, height: 375)
                 Text(organ.guide).font(.headline).foregroundStyle(.white)
                     .padding(.horizontal, 16).padding(.vertical, 9)
-                    .background(.black.opacity(0.45)).clipShape(Capsule())
+                    .background(.ultraThinMaterial, in: Capsule())
                 if let message = error ?? camera.errorMessage {
                     Text(message).font(.subheadline).foregroundStyle(.white)
-                        .multilineTextAlignment(.center).padding().background(.red.opacity(0.75))
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .multilineTextAlignment(.center).padding()
+                        .background(.red.opacity(0.8), in: RoundedRectangle(cornerRadius: 16))
                 }
                 HStack {
                     PhotosPicker(selection: $pickerItem, matching: .images) {
                         Image(systemName: "photo.on.rectangle").font(.title2).padding(16)
-                            .background(.white).foregroundStyle(Color.forest).clipShape(RoundedRectangle(cornerRadius: 18))
+                            .background(.ultraThinMaterial).foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 18))
                     }
                     Spacer()
                     Button {
+                        shutterFlash = true
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { shutterFlash = false }
                         camera.capture { image in
                             if let image { captured = image.centerCrop() }
                             else { error = "No se pudo capturar. Inténtalo de nuevo o usa la galería." }
                         }
                     } label: {
                         ZStack {
-                            Circle().stroke(.white, lineWidth: 5).frame(width: 82, height: 82)
-                            Circle().fill(Color.leaf).frame(width: 66, height: 66)
-                            Image(systemName: "leaf.fill").foregroundStyle(.white).font(.title2)
-                        }
+                            Circle().stroke(.white, lineWidth: 5).frame(width: 86, height: 86)
+                            Circle().fill(LinearGradient(colors: [.gold, .orange],
+                                                         startPoint: .top, endPoint: .bottom))
+                                .frame(width: 68, height: 68)
+                                .shadow(color: .gold.opacity(0.6), radius: 16, y: 6)
+                            Image(systemName: "leaf.fill").foregroundStyle(Color.deepForest).font(.title2)
+                        }.scaleEffect(shutterFlash ? 0.9 : 1)
                     }
                     Spacer()
                     Color.clear.frame(width: 58, height: 58)
                 }
             }.padding(20)
-            if analyzing {
-                VStack(spacing: 16) {
-                    ProgressView().controlSize(.large).tint(.white)
-                    Text("Analizando tu cultivo").font(.title3.bold()).foregroundStyle(.white)
-                    Text("Revisando síntomas visibles…").foregroundStyle(.white.opacity(0.85))
-                }.padding(28).background(.black.opacity(0.72)).clipShape(RoundedRectangle(cornerRadius: 24))
+            if shutterFlash { Color.white.opacity(0.85).ignoresSafeArea() }
+            if analyzing, let image = analyzingImage {
+                ScanOverlayView(image: image)
             }
         }
         .onAppear { camera.requestAndStart() }
@@ -196,7 +340,8 @@ struct ScanView: View {
                 }
             }
         }
-        .sheet(item: Binding(get: { captured.map { ImageBox(image: $0) } }, set: { if $0 == nil { captured = nil } })) { box in
+        .sheet(item: Binding(get: { captured.map { ImageBox(image: $0) } },
+                             set: { if $0 == nil { captured = nil } })) { box in
             ReviewView(image: box.image, organ: organ) {
                 captured = nil
             } analyze: {
@@ -211,7 +356,7 @@ struct ScanView: View {
     }
 
     private func analyze(_ image: UIImage) {
-        analyzing = true; error = nil
+        analyzingImage = image; analyzing = true; error = nil
         Task {
             do {
                 let diagnosis = try await AgrotecAPI.diagnose(image: image, organ: organ, province: state.province)
@@ -223,7 +368,7 @@ struct ScanView: View {
             } catch {
                 self.error = error.localizedDescription
             }
-            analyzing = false
+            analyzing = false; analyzingImage = nil
         }
     }
 }
@@ -248,23 +393,126 @@ struct FrameOverlay: View {
     }
 }
 
+/// Escaneo 3D: láser dorado, rejilla, partículas y pasos.
+struct ScanOverlayView: View {
+    let image: UIImage
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @State private var laser: CGFloat = 0
+    @State private var step = 0
+    private let steps = ["Analizando imagen", "Detectando hojas", "Identificando síntomas"]
+    private let timer = Timer.publish(every: 1.4, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        ZStack {
+            Color.deepForest.opacity(0.92).ignoresSafeArea()
+            VStack(spacing: 22) {
+                FloatingLeaf()
+                ZStack {
+                    Image(uiImage: image).resizable().scaledToFill()
+                        .frame(width: 270, height: 338)
+                        .clipShape(RoundedRectangle(cornerRadius: 28))
+                    grid.frame(width: 270, height: 338)
+                        .clipShape(RoundedRectangle(cornerRadius: 28))
+                    particles.frame(width: 270, height: 338)
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(LinearGradient(colors: [.clear, .gold, .clear],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(width: 270, height: 5)
+                        .shadow(color: .gold, radius: 12)
+                        .offset(y: -160 + laser * 320)
+                    FrameOverlay().frame(width: 270, height: 338)
+                }
+                .rotation3DEffect(.degrees(reduceMotion ? 0 : 6), axis: (x: 1, y: 0.4, z: 0), perspective: 0.7)
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(steps.enumerated()), id: \.offset) { index, text in
+                        HStack(spacing: 10) {
+                            Image(systemName: index < step ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(index < step ? Color.mint : .white.opacity(0.5))
+                            Text(text).foregroundStyle(.white)
+                                .fontWeight(index == step ? .bold : .regular)
+                        }.opacity(index <= step ? 1 : 0.55)
+                    }
+                }
+            }.padding(24)
+        }
+        .onAppear {
+            guard !reduceMotion else { step = steps.count; return }
+            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { laser = 1 }
+        }
+        .onReceive(timer) { _ in if step < steps.count { withAnimation { step += 1 } } }
+    }
+
+    private var grid: some View {
+        Canvas { context, size in
+            var path = Path()
+            for i in 1..<4 {
+                path.move(to: CGPoint(x: size.width * CGFloat(i) / 4, y: 0))
+                path.addLine(to: CGPoint(x: size.width * CGFloat(i) / 4, y: size.height))
+                path.move(to: CGPoint(x: 0, y: size.height * CGFloat(i) / 4))
+                path.addLine(to: CGPoint(x: size.width, y: size.height * CGFloat(i) / 4))
+            }
+            context.stroke(path, with: .color(.white.opacity(0.28)), lineWidth: 1)
+        }
+    }
+
+    private var particles: some View {
+        Canvas { context, size in
+            for i in 0..<26 {
+                let x = size.width * CGFloat((i * 37) % 100) / 100
+                let y = size.height * CGFloat((i * 53) % 100) / 100
+                let r = CGFloat(2 + (i % 3))
+                context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r, height: r)),
+                             with: .color(.gold.opacity(0.75)))
+            }
+        }
+    }
+}
+
 struct ReviewView: View {
     let image: UIImage
     let organ: Organ
     let retake: () -> Void
     let analyze: () -> Void
     var body: some View {
-        VStack(spacing: 18) {
-            Text("Revisar foto").font(.title.bold()).foregroundStyle(Color.forest)
-            Text("\(organ.label) · Comprueba que los síntomas se vean claros").foregroundStyle(.secondary)
-            Image(uiImage: image).resizable().scaledToFill()
-                .frame(maxWidth: .infinity).aspectRatio(4/5, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 28))
-            HStack(spacing: 12) {
-                Button("Repetir", action: retake).buttonStyle(.bordered).controlSize(.large)
-                Button("Analizar", action: analyze).buttonStyle(.borderedProminent).tint(.forest).controlSize(.large)
-            }
-        }.padding(22)
+        ZStack {
+            Color.cream.ignoresSafeArea()
+            VStack(spacing: 18) {
+                Text("Revisar foto").font(.system(.title, design: .serif).bold()).foregroundStyle(Color.forest)
+                Text("\(organ.label) · Comprueba que los síntomas se vean claros").foregroundStyle(.secondary)
+                Image(uiImage: image).resizable().scaledToFill()
+                    .frame(maxWidth: .infinity).aspectRatio(4/5, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 30))
+                    .shadow(color: .black.opacity(0.25), radius: 20, y: 12)
+                HStack(spacing: 12) {
+                    Button("Repetir", action: retake).buttonStyle(.bordered).controlSize(.large)
+                    Button("Analizar", action: analyze).buttonStyle(.borderedProminent).tint(.forest).controlSize(.large)
+                }
+            }.padding(22)
+        }
+    }
+}
+
+struct AnimatedMetric: View {
+    let title: String
+    let value: Int
+    let suffix: String
+    @State private var shown = 0
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
+    var body: some View {
+        VStack(spacing: 2) {
+            Text("\(shown)\(suffix)")
+                .font(.system(size: 30, weight: .heavy, design: .serif))
+                .foregroundStyle(Color.forest)
+                .contentTransition(.numericText())
+            Text(title).font(.caption.bold()).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 14)
+        .background(.white, in: RoundedRectangle(cornerRadius: 20))
+        .shadow(color: .black.opacity(0.08), radius: 10, y: 5)
+        .onAppear {
+            if reduceMotion { shown = value }
+            else { withAnimation(.easeOut(duration: 1.1)) { shown = value } }
+        }
     }
 }
 
@@ -277,16 +525,37 @@ struct ResultView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                if let data = record.imageData, let image = UIImage(data: data) {
-                    Image(uiImage: image).resizable().scaledToFill().frame(height: 260)
-                        .clipShape(RoundedRectangle(cornerRadius: 28))
+                ZStack(alignment: .bottomLeading) {
+                    if let data = record.imageData, let image = UIImage(data: data) {
+                        Image(uiImage: image).resizable().scaledToFill().frame(height: 300)
+                    } else {
+                        Image("HeroCacao").resizable().scaledToFill().frame(height: 300)
+                    }
+                    LinearGradient(colors: [.clear, .deepForest.opacity(0.85)],
+                                   startPoint: .center, endPoint: .bottom)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(diagnosis.conditionDetected ?? "Diagnóstico")
+                            .font(.system(size: 34, weight: .heavy, design: .serif)).foregroundStyle(.white)
+                        Text("\(diagnosis.cropDetected ?? "Cultivo") · \(record.province) · Severidad \(diagnosis.severityLabel)")
+                            .font(.subheadline.bold()).foregroundStyle(.white.opacity(0.9))
+                    }.padding(20)
                 }
-                Text(diagnosis.conditionDetected ?? "Diagnóstico").font(.largeTitle.bold()).foregroundStyle(Color.forest)
-                Text("\(diagnosis.cropDetected ?? "Cultivo") · \(record.province)").foregroundStyle(.secondary)
+                .frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 30))
+                .shadow(color: .black.opacity(0.25), radius: 20, y: 12)
+
                 HStack(spacing: 12) {
-                    metric("Severidad", diagnosis.severityLabel)
-                    metric("Confianza", "\(diagnosis.confidencePercent)%")
-                    if let area = diagnosis.severityPercentage { metric("Área", "\(Int(area))%") }
+                    AnimatedMetric(title: "Confianza", value: diagnosis.confidencePercent, suffix: "%")
+                    if let area = diagnosis.severityPercentage {
+                        AnimatedMetric(title: "Área dañada", value: Int(area), suffix: "%")
+                    }
+                    VStack(spacing: 2) {
+                        Text(diagnosis.severityLabel)
+                            .font(.system(size: 24, weight: .heavy, design: .serif)).foregroundStyle(Color.forest)
+                        Text("Severidad").font(.caption.bold()).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 14)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 20))
+                    .shadow(color: .black.opacity(0.08), radius: 10, y: 5)
                 }
                 if let description = diagnosis.description { section("Qué está pasando", description) }
                 if let symptoms = diagnosis.symptoms, !symptoms.isEmpty {
@@ -308,25 +577,28 @@ struct ResultView: View {
                 if let safety = diagnosis.treatments?.safety {
                     section("Seguridad", "Protección: \((safety.ppeRequired ?? []).joined(separator: ", ")). Reingreso: \(safety.reiHours ?? 0) h. Cosecha: \(safety.phiDays ?? 0) días.")
                 }
-                section("Seguimiento", "Revisa la planta en 7 días y vuelve a escanear en 14 días para comparar la evolución.")
+                section("Seguimiento", "Día 7: revisa la planta y compara síntomas.\nDía 14: vuelve a escanear para medir la evolución.")
                 HStack {
                     Button { speech.speak(spokenText, rate: state.voiceRate) } label: { Label("Escuchar", systemImage: "speaker.wave.2.fill") }
                     Button { speech.pause() } label: { Label("Pausar", systemImage: "pause.fill") }
                     Button { speech.repeatLast(rate: state.voiceRate) } label: { Label("Repetir", systemImage: "arrow.counterclockwise") }
                 }.buttonStyle(.bordered)
-                Button(record.applied ? "Tratamiento aplicado" : "Marcar tratamiento aplicado") {
+                Button(record.applied ? "Tratamiento aplicado ✓" : "Marcar tratamiento aplicado") {
                     record.applied.toggle()
                     if let index = state.history.firstIndex(where: { $0.id == record.id }) {
                         state.history[index].applied = record.applied
                     }
                 }.buttonStyle(.borderedProminent).tint(.forest)
                 Button { showAssistant = true } label: {
-                    Label("Preguntar a la asistente", systemImage: "bubble.left.and.text.bubble.right.fill")
-                        .frame(maxWidth: .infinity).padding().background(Color.gold).foregroundStyle(Color.forest)
+                    Label("Preguntar a la asistente", systemImage: "sparkles")
+                        .font(.headline).frame(maxWidth: .infinity).padding()
+                        .background(LinearGradient(colors: [.gold, .orange], startPoint: .leading, endPoint: .trailing))
+                        .foregroundStyle(Color.deepForest)
                         .clipShape(RoundedRectangle(cornerRadius: 18))
                 }
                 Text("Diagnóstico orientativo. Ante daños graves, confirma con un técnico agrícola.")
                     .font(.footnote).foregroundStyle(.secondary)
+                Spacer(minLength: 90)
             }.padding(20)
         }.background(Color.cream)
         .navigationTitle("Resultado")
@@ -337,16 +609,13 @@ struct ResultView: View {
     private var spokenText: String {
         "\(diagnosis.conditionDetected ?? "Diagnóstico") en \(diagnosis.cropDetected ?? "tu cultivo"). Severidad \(diagnosis.severityLabel). \(diagnosis.description ?? "")"
     }
-    private func metric(_ title: String, _ value: String) -> some View {
-        VStack { Text(value).font(.headline).foregroundStyle(Color.forest); Text(title).font(.caption).foregroundStyle(.secondary) }
-            .frame(maxWidth: .infinity).padding().background(.white).clipShape(RoundedRectangle(cornerRadius: 18))
-    }
     private func section(_ title: String, _ body: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.title3.bold()).foregroundStyle(Color.forest)
             Text(body).foregroundStyle(.primary)
-        }.frame(maxWidth: .infinity, alignment: .leading).padding().background(.white)
-        .clipShape(RoundedRectangle(cornerRadius: 22))
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
+        .background(.white, in: RoundedRectangle(cornerRadius: 24))
+        .shadow(color: .black.opacity(0.07), radius: 10, y: 5)
     }
 }
 
@@ -356,19 +625,23 @@ struct RecordRow: View {
         HStack(spacing: 14) {
             if let data = record.imageData, let image = UIImage(data: data) {
                 Image(uiImage: image).resizable().scaledToFill().frame(width: 72, height: 72)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
             } else {
                 LogoView(size: 72)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(record.diagnosis.conditionDetected ?? "Diagnóstico").font(.headline)
+                Text(record.diagnosis.conditionDetected ?? "Diagnóstico").font(.headline).foregroundStyle(.primary)
                 Text("\(record.diagnosis.cropDetected ?? "Cultivo") · \(record.province)").foregroundStyle(.secondary)
                 Text(record.date.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Text(record.diagnosis.severityLabel).font(.caption.bold()).padding(8)
-                .background(Color.gold.opacity(0.35)).clipShape(Capsule())
-        }.padding().background(.white).clipShape(RoundedRectangle(cornerRadius: 22))
+            VStack(spacing: 2) {
+                Text("\(record.diagnosis.confidencePercent)%")
+                    .font(.system(.headline, design: .serif).bold()).foregroundStyle(Color.forest)
+                Text(record.diagnosis.severityLabel).font(.caption2.bold()).foregroundStyle(.secondary)
+            }
+        }.padding(14).background(.white, in: RoundedRectangle(cornerRadius: 24))
+        .shadow(color: .black.opacity(0.08), radius: 10, y: 5)
     }
 }
 
@@ -383,20 +656,27 @@ struct HistoryView: View {
     }
     var body: some View {
         NavigationStack {
-            Group {
+            ZStack {
+                Color.cream.ignoresSafeArea()
                 if filtered.isEmpty {
-                    VStack(spacing: 12) {
-                        Image(systemName: "leaf").font(.largeTitle).foregroundStyle(Color.leaf)
-                        Text("Sin diagnósticos").font(.title3.bold())
-                        Text("Escanea tu primera planta para verla aquí.").foregroundStyle(.secondary)
-                    }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.cream)
+                    VStack(spacing: 14) {
+                        FloatingLeaf()
+                        Text("Mi finca").font(.system(.largeTitle, design: .serif).bold()).foregroundStyle(Color.forest)
+                        Text("Escanea tu primera planta y su diagnóstico vivirá aquí.")
+                            .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    }.padding(30)
                 } else {
-                    List(filtered) { record in
-                        NavigationLink { ResultView(record: record) } label: { RecordRow(record: record) }
-                            .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    }.listStyle(.plain).background(Color.cream)
+                    ScrollView {
+                        LazyVStack(spacing: 14) {
+                            ForEach(filtered) { record in
+                                NavigationLink { ResultView(record: record) } label: { RecordRow(record: record) }
+                                    .buttonStyle(.plain)
+                            }
+                            Spacer(minLength: 100)
+                        }.padding(20)
+                    }
                 }
-            }.navigationTitle("Historial").searchable(text: $query, prompt: "Buscar cultivo o enfermedad")
+            }.navigationTitle("Mi finca").searchable(text: $query, prompt: "Buscar cultivo o enfermedad")
         }
     }
 }
@@ -411,7 +691,7 @@ struct ProfileView: View {
             Form {
                 Section {
                     HStack { LogoView(); VStack(alignment: .leading) {
-                        Text("Agrotec").font(.title2.bold()); Text("Versión 2.2.0").foregroundStyle(.secondary)
+                        Text("Agrotec").font(.title2.bold()); Text("Versión 3.0.0").foregroundStyle(.secondary)
                     } }
                 }
                 Section("Provincia") {
@@ -431,7 +711,7 @@ struct ProfileView: View {
                 }
                 Section("Ayuda") {
                     Text("Centra los síntomas dentro del marco, con buena luz y sin mover el teléfono.")
-                    Text("Sin conexión puedes revisar tu historial; el diagnóstico y la asistente necesitan internet.")
+                    Text("Sin conexión puedes revisar Mi finca; el diagnóstico y la asistente necesitan internet.")
                     Text("Tus fotos e historial se guardan en este iPhone.")
                 }
             }.navigationTitle("Perfil")
@@ -456,8 +736,9 @@ struct AssistantView: View {
                         LazyVStack(alignment: .leading, spacing: 14) {
                             if state.chat.isEmpty {
                                 VStack(alignment: .leading, spacing: 10) {
-                                    LogoView(size: 64)
-                                    Text("Hola, soy tu asistente agrícola").font(.title2.bold()).foregroundStyle(Color.forest)
+                                    FloatingLeaf().scaleEffect(0.8)
+                                    Text("Hola, soy tu asistente agrícola")
+                                        .font(.system(.title2, design: .serif).bold()).foregroundStyle(Color.forest)
                                     Text("Pregúntame por enfermedades, plagas, dosis, lluvia, riego y prevención en \(state.province).")
                                         .foregroundStyle(.secondary)
                                 }.padding(.vertical, 18)
@@ -479,11 +760,14 @@ struct AssistantView: View {
                                     .background(message.role == "user" ? Color.forest : Color.white)
                                     .foregroundStyle(message.role == "user" ? .white : .primary)
                                     .clipShape(RoundedRectangle(cornerRadius: 20))
+                                    .shadow(color: .black.opacity(0.07), radius: 8, y: 4)
                                     if message.role != "user" { Spacer() }
                                 }.id(message.id)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
                             }
                             if sending { HStack { ProgressView(); Text("Escribiendo…").foregroundStyle(.secondary) } }
                         }.padding(18)
+                        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: state.chat.count)
                     }.onChange(of: state.chat.count) { _ in
                         if let last = state.chat.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
                     }
@@ -492,7 +776,7 @@ struct AssistantView: View {
                     HStack { ForEach(suggestions, id: \.self) { suggestion in
                         Button(suggestion) { input = suggestion; send() }
                             .font(.subheadline).padding(.horizontal, 14).padding(.vertical, 9)
-                            .background(Color.gold.opacity(0.35)).clipShape(Capsule())
+                            .background(Color.gold.opacity(0.35), in: Capsule())
                     } }.padding(.horizontal, 16)
                 }.padding(.vertical, 8)
                 HStack(spacing: 10) {
@@ -508,7 +792,7 @@ struct AssistantView: View {
                         .textFieldStyle(.roundedBorder).lineLimit(1...4)
                     Button { send() } label: {
                         Image(systemName: "arrow.up").font(.headline).padding(12)
-                            .background(Color.gold).foregroundStyle(Color.forest).clipShape(Circle())
+                            .background(Color.gold).foregroundStyle(Color.deepForest).clipShape(Circle())
                     }.disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || sending)
                 }.padding(14).background(.white)
             }.background(Color.cream)

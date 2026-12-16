@@ -51,7 +51,7 @@ enum AgrotecAPI {
         request.httpMethod = "POST"
         request.timeoutInterval = 210
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        request.setValue("Agrotec-iOS/2.2.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("Agrotec-iOS/3.0.0", forHTTPHeaderField: "User-Agent")
         request.httpBody = body
         let (data, response) = try await URLSession.shared.data(for: request)
         let decoded = try? JSONDecoder().decode(DiagnoseResponse.self, from: data)
@@ -82,7 +82,7 @@ enum AgrotecAPI {
         request.httpMethod = "POST"
         request.timeoutInterval = 150
         request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
-        request.setValue("Agrotec-iOS/2.2.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("Agrotec-iOS/3.0.0", forHTTPHeaderField: "User-Agent")
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
         let (data, response) = try await URLSession.shared.data(for: request)
         let decoded = try? JSONDecoder().decode(AssistantResponse.self, from: data)

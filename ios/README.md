@@ -3,7 +3,7 @@
 Proyecto SwiftUI nativo de Agrotec para iPhone y iPad, iOS 16+.
 
 - Bundle ID: `com.agrotec.app`
-- Versión: `2.2.0` (build `5`)
+- Versión: `3.0.0` (build `6`)
 - Backend: `https://agrotec-production.vercel.app`
 - Sin claves ni proveedores en el cliente.
 
