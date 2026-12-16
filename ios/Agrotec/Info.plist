@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Agrotec</string>
+	<key>CFBundleName</key>
+	<string>Agrotec</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Agrotec usa la cámara para fotografiar hojas, frutos y plantas y diagnosticar tu cultivo.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Agrotec usa tus fotos para diagnosticar enfermedades y plagas de tus cultivos.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Agrotec usa el micrófono para que puedas preguntar a la asistente por voz.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Agrotec convierte tu voz en texto para consultar a la asistente agrícola.</string>
+	<key>UILaunchStoryboardName</key>
+	<string></string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+</dict>
+</plist>
