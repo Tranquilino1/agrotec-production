@@ -24,7 +24,7 @@ en milisegundos y cubre yuca, cultivo clave en Guinea Ecuatorial.
 ## Alcance y honestidad
 
 El modelo local NO diagnostica cacao, plátano, café ni enfermedades fuera de
-sus 5 clases. Si la probabilidad máxima es < 0,80, o el órgano no es hoja, devuelve
+sus 5 clases. Si la probabilidad máxima es < 0,85, o el órgano no es hoja, devuelve
 «Diagnóstico local no concluyente» en vez de inventar una enfermedad.
 La confianza se limita a 0,78 y la respuesta lleva
 `diagnosis_mode: "local_model"`.

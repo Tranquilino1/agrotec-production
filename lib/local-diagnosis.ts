@@ -14,7 +14,7 @@ export const LOCAL_MODEL_NAME = 'DrUkachi/ktt-crop-disease-classifier';
 const CLASSES = ['bean_spot', 'cassava_mosaic', 'healthy', 'maize_blight', 'maize_rust'] as const;
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
-const CONFIDENCE_THRESHOLD = 0.8; // cerrado y sobreconfiado fuera de dominio: umbral alto
+const CONFIDENCE_THRESHOLD = 0.85; // cerrado y sobreconfiado fuera de dominio: umbral alto
 const CONFIDENCE_CAP = 0.78;
 
 type ClassInfo = {
