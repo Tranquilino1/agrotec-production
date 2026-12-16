@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     const codes: string[] = [];
     for (let i = 0; i < count; i++) {
       // CSPRNG suffix: 8 chars from a 32-symbol alphabet (~40 bits).
-      const suffix = [...randomBytes(8)].map((b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
+      const suffix = Array.from(randomBytes(8)).map((b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
       const code = `GE-${durationDays}D-${suffix}`;
       codes.push(code);
       statements.push({
