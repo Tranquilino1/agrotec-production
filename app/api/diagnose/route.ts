@@ -31,9 +31,8 @@ export async function POST(req: NextRequest) {
     const identity = isGuestId ? rawIdentity : isPhone ? compactIdentity : 'guest';
     const ip = clientIp(req);
     const deviceId = String(formData.get('device_id') || formData.get('client_id') || (isGuestId ? rawIdentity : 'unknown')).slice(0, 80);
-    if (!(await rateLimit(`diagnose:min:${ip}:${deviceId}`, 5, 60))) return tooMany();
-    if (isDemo && !(await rateLimit(`diagnose:demo:${ip}`, 3, 86400))) return tooMany();
-    if (!isDemo && !(await rateLimit(`diagnose:day:${ip}:${deviceId}`, 30, 86400))) return tooMany();
+    if (!(await rateLimit(`diagnose:min:${ip}:${deviceId}`, 30, 60))) return tooMany();
+    // Unlimited mode (owner decision): no daily/demo scan cap.
 
     const cleanPhone = identity;
 
@@ -66,12 +65,7 @@ export async function POST(req: NextRequest) {
         console.warn('[Turso Profile Query Warning]:', dbErr);
       }
 
-      if (!isSubscribed && freeLeft <= 0) {
-        return NextResponse.json({
-          error: 'Has alcanzado el límite de 5 escaneos gratuitos. Adquiere una tarjeta prepago Agrónomo GE para continuar.',
-          requires_subscription: true
-        }, { status: 403 });
-      }
+      // Unlimited mode: free-scan balance never blocks scanning.
     }
 
     // 2. Convertir imagen a base64 para la IA
