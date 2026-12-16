@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "prebuild": "node scripts/assemble-apk.mjs && node scripts/prepare-local-model.mjs"
+    "prebuild": "node scripts/assemble-apk.mjs && node scripts/prepare-local-model.mjs && node scripts/assemble-apk-3.1.mjs"
   },
   "dependencies": {
     "@google/generative-ai": "^0.21.0",
