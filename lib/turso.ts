@@ -4,8 +4,13 @@
  * Compatible con Node.js, Vercel Serverless, Edge Functions y Web Workers.
  */
 
-const RAW_URL = process.env.TURSO_DATABASE_URL || 'libsql://agronomo-db-aidasolution.aws-us-west-2.turso.io';
-const AUTH_TOKEN = process.env.TURSO_AUTH_TOKEN || 'eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3OTExNTczNTEsImlkIjoiMDFhMTA5NGItZWYwMS03MjQ2LTlhMGQtOGFjNWJiOGFmN2I2Iiwia2lkIjoiQ0N6d1dtY3ZiZjJad2J5TjNSdV9HYXY0LTBYTENQRGpBcEZhUXNPWTlHcyIsInJpZCI6IjUxMDY5N2I3LTRlZGItNDA4OS04NTYyLTY2ZWY3ZTBhZWFmZCJ9.KunKiSqfbsLT9VqcrW6guclgml3JEzHlLNfTdTk9cyk8RFQIOkOEfRzkdBRKd6ic8MC4c0wS1zGPDUoZ8u-uDA';
+function requiredEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing required environment variable: ${name}`);
+  return value;
+}
+const RAW_URL = requiredEnv('TURSO_DATABASE_URL');
+const AUTH_TOKEN = requiredEnv('TURSO_AUTH_TOKEN');
 
 // Convertir libsql:// a https:// si es necesario
 const HTTP_URL = RAW_URL.replace(/^libsql:\/\//i, 'https://').replace(/\/$/, '') + '/v2/pipeline';
@@ -77,7 +82,7 @@ export async function executeTurso<T = any>(sql: string, args: any[] = []): Prom
 
   if (!response.ok) {
     const errText = await response.text();
-    throw new Error(`[Turso HTTP ${response.status}]: ${errText}`);
+    throw new Error(`[Turso HTTP ${response.status}]`);
   }
 
   const data = await response.json();
@@ -123,7 +128,7 @@ export async function batchTurso(statements: { sql: string; args?: any[] }[]): P
 
   if (!response.ok) {
     const errText = await response.text();
-    throw new Error(`[Turso Batch HTTP ${response.status}]: ${errText}`);
+    throw new Error(`[Turso Batch HTTP ${response.status}]`);
   }
 
   const data = await response.json();

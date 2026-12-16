@@ -13,9 +13,18 @@ export default function AdminDashboard() {
   const [batchName, setBatchName] = useState('Lote-Malabo-Bata-2026');
   const [generationMsg, setGenerationMsg] = useState('');
 
+  const adminHeaders = () => {
+    let token = sessionStorage.getItem('agrotec_admin_token') || '';
+    if (!token) {
+      token = window.prompt('Token de administración Agrotec') || '';
+      if (token) sessionStorage.setItem('agrotec_admin_token', token);
+    }
+    return { Authorization: `Bearer ${token}` };
+  };
+
   const loadData = async () => {
     try {
-      const res = await fetch('/api/admin/stats');
+      const res = await fetch('/api/admin/stats', { headers: adminHeaders() });
       const data = await res.json();
       if (data.success) {
         setStats(data);
@@ -38,7 +47,7 @@ export default function AdminDashboard() {
     try {
       const res = await fetch('/api/admin/codes', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...adminHeaders() },
         body: JSON.stringify({
           count: Number(batchCount),
           duration_days: Number(batchDays),

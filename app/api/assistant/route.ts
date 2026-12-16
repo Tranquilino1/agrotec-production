@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { answerWithFreeProviders } from '@/lib/ai-assistant';
+import { clientIp, rateLimit, tooMany } from '@/lib/security';
 
 const PROVINCES = new Set([
   'Annobón', 'Bioko Norte', 'Bioko Sur', 'Centro Sur', 'Djibloho',
@@ -40,6 +41,9 @@ export async function POST(req: NextRequest) {
     }
 
     const clientId = cleanText((body as any).client_id, 80) || 'android';
+    const ip = clientIp(req);
+    if (!(await rateLimit(`assistant:min:${ip}:${clientId}`, 6, 60))) return tooMany();
+    if (!(await rateLimit(`assistant:day:${ip}:${clientId}`, 40, 86400))) return tooMany();
     const now = Date.now();
     const recent = (recentByClient.get(clientId) || []).filter((t) => now - t < 60_000);
     if (recent.length >= 12) {

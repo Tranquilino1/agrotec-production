@@ -3,6 +3,8 @@ import { executeTurso } from '@/lib/turso';
 import { getServiceSupabase } from '@/lib/supabase';
 import { diagnoseWithFreeProviders } from '@/lib/ai-diagnosis';
 import { diagnoseWithLocalModel, LOCAL_MODEL_NAME } from '@/lib/local-diagnosis';
+import { clientIp, rateLimit, tooMany, sanitizeDiagnosis } from '@/lib/security';
+import sharp from 'sharp';
 
 export async function POST(req: NextRequest) {
   try {
@@ -17,6 +19,19 @@ export async function POST(req: NextRequest) {
     if (!imageFile) {
       return NextResponse.json({ error: 'No se ha proporcionado ninguna imagen' }, { status: 400 });
     }
+    const PROVINCES = new Set(['Annobón','Bioko Norte','Bioko Sur','Centro Sur','Djibloho','Kie-Ntem','Litoral','Wele-Nzas']);
+    const safeProvince = PROVINCES.has(province) ? province : 'Bioko Norte';
+    const safeOrgan = ['fruit','leaf','stem','plant'].includes(organ) ? organ : 'fruit';
+    if (!/^\+?\d{9,15}$/.test(phoneNumber.replace(/[\s-]/g, ''))) {
+      return NextResponse.json({ error: 'Número de teléfono no válido' }, { status: 400 });
+    }
+    // Rate limits keyed by IP + device identifier: rotating phone_number
+    // alone no longer resets the allowance.
+    const ip = clientIp(req);
+    const deviceId = String(formData.get('device_id') || formData.get('client_id') || 'unknown').slice(0, 80);
+    if (!(await rateLimit(`diagnose:min:${ip}:${deviceId}`, 5, 60))) return tooMany();
+    if (isDemo && !(await rateLimit(`diagnose:demo:${ip}`, 3, 86400))) return tooMany();
+    if (!isDemo && !(await rateLimit(`diagnose:day:${ip}:${deviceId}`, 30, 86400))) return tooMany();
 
     const cleanPhone = phoneNumber.trim();
 
@@ -60,10 +75,26 @@ export async function POST(req: NextRequest) {
     // 2. Convertir imagen a base64 para la IA
     const bytes = await imageFile.arrayBuffer();
     const buffer = Buffer.from(bytes);
+    if (buffer.length < 1024 || buffer.length > 8 * 1024 * 1024) {
+      return NextResponse.json({ error: 'Imagen no válida (tamaño)' }, { status: 400 });
+    }
+    const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8;
+    const isPng = buffer.subarray(0, 8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]));
+    const isWebp = buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WEBP';
+    if (!isJpeg && !isPng && !isWebp) {
+      return NextResponse.json({ error: 'El archivo no es una imagen válida' }, { status: 400 });
+    }
+    let meta;
+    try { meta = await sharp(buffer).metadata(); } catch {
+      return NextResponse.json({ error: 'Imagen corrupta o no legible' }, { status: 400 });
+    }
+    if (!meta.width || !meta.height || meta.width < 64 || meta.height < 64 || meta.width > 8000 || meta.height > 8000) {
+      return NextResponse.json({ error: 'Dimensiones de imagen no válidas' }, { status: 400 });
+    }
     const base64Image = buffer.toString('base64');
-    const mimeType = imageFile.type || 'image/jpeg';
+    const mimeType = isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg';
 
-    const organText = organ === 'fruit' ? 'fruto o mazorca' : organ === 'leaf' ? 'hoja o follaje' : organ === 'stem' ? 'tallo o tronco' : 'planta completa';
+    const organText = safeOrgan === 'fruit' ? 'fruto o mazorca' : organ === 'leaf' ? 'hoja o follaje' : organ === 'stem' ? 'tallo o tronco' : 'planta completa';
 
     const systemPrompt = `Eres el sistema central de diagnóstico agronómico y fitosanitario de "Agrónomo GE" para Guinea Ecuatorial (Bioko, Río Muni) y África Central y Occidental.
 Eres un fitopatólogo experto de nivel internacional (normas FAO / CABI Plantwise / Plantix) especializado en cultivos tropicales:
@@ -144,7 +175,7 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
     } catch (aiError: any) {
       // Último fallback: modelo local alojado en Vercel (sin cuota ni claves).
       try {
-        const local = await diagnoseWithLocalModel(buffer, organ);
+        const local = await diagnoseWithLocalModel(buffer, safeOrgan);
         diagnosticResult = local.data;
         aiProvider = 'local_model';
         aiModel = LOCAL_MODEL_NAME;
@@ -153,7 +184,6 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
         return NextResponse.json(
           {
             error: 'El escáner de IA no está disponible ahora mismo o agotó la cuota gratuita. Inténtalo más tarde; no se descontó ningún escaneo.',
-            detail: localError?.message || aiError?.message || 'Proveedor de IA no disponible',
             requires_subscription: false,
           },
           { status: 503 },
@@ -161,9 +191,15 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
       }
     }
 
-    // 5. Guardar diagnóstico en TURSO (Base de datos primaria de 9 GB)
+    const sanitized = sanitizeDiagnosis(diagnosticResult);
+    if (!sanitized) {
+      return NextResponse.json({ error: 'Diagnóstico no concluyente. Haz una foto más clara de la planta.', requires_subscription: false }, { status: 422 });
+    }
+    diagnosticResult = sanitized;
+
+    // 5. Guardar diagnóstico en TURSO (las demos no se guardan ni alertan) (Base de datos primaria de 9 GB)
     const diagnosisId = crypto.randomUUID();
-    try {
+    if (!isDemo) try {
       await executeTurso(
         `INSERT INTO plant_diagnoses (
           id, phone_number, image_url, crop_detected, scientific_name, 
@@ -183,7 +219,7 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
           diagnosticResult.description,
           JSON.stringify(diagnosticResult.symptoms || []),
           JSON.stringify(diagnosticResult.treatments || {}),
-          province
+          safeProvince
         ]
       );
 
@@ -196,7 +232,7 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
       }
 
       // Si la severidad es crítica o alta, registrar alerta epidemiológica
-      if ((diagnosticResult.severity_level === 'critical' || diagnosticResult.severity === 'Alta') && !diagnosticResult.is_healthy) {
+      if (!isDemo && diagnosticResult.confidence >= 0.85 && (diagnosticResult.severity_level === 'critical' || diagnosticResult.severity === 'Alta') && !diagnosticResult.is_healthy) {
         const alertId = crypto.randomUUID();
         await executeTurso(
           `INSERT INTO outbreak_alerts (id, disease_name, crop, province, alert_level, description)
@@ -205,8 +241,8 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
             alertId,
             diagnosticResult.condition_detected,
             diagnosticResult.crop_detected,
-            province,
-            `Brote detectado en ${province} con severidad ${diagnosticResult.severity_level || 'Crítica'}.`
+            safeProvince,
+            `Brote detectado en ${safeProvince} con severidad ${diagnosticResult.severity_level || 'Crítica'}.`
           ]
         );
       }
@@ -215,14 +251,14 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
     }
 
     // 6. Respaldo secundario en Supabase (si está configurado)
-    try {
+    if (!isDemo) try {
       const supabase = getServiceSupabase();
       await supabase.from('plant_diagnoses').insert({
         phone_number: cleanPhone,
         image_url: 'pwa-storage',
         crop_detected: diagnosticResult.crop_detected,
         condition_detected: diagnosticResult.condition_detected,
-        province
+        province: safeProvince
       });
     } catch (supaErr) {
       // Respaldo silencioso
@@ -240,6 +276,6 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
 
   } catch (error: any) {
     console.error('API Error:', error);
-    return NextResponse.json({ error: error.message || 'Error interno al analizar la planta' }, { status: 500 });
+    return NextResponse.json({ error: 'Error interno al analizar la planta' }, { status: 500 });
   }
 }

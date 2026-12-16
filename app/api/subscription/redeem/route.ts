@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeTurso } from '@/lib/turso';
 import { getServiceSupabase } from '@/lib/supabase';
+import { clientIp, rateLimit, tooMany } from '@/lib/security';
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,8 +11,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Número de teléfono y código requeridos' }, { status: 400 });
     }
 
-    const cleanPhone = phone_number.trim();
-    const cleanCode = activation_code.trim().toUpperCase();
+    const cleanPhone = String(phone_number).trim();
+    const cleanCode = String(activation_code).trim().toUpperCase();
+    if (!/^\+?\d{9,15}$/.test(cleanPhone.replace(/[\s-]/g, '')) || cleanCode.length > 40) {
+      return NextResponse.json({ success: false, error: 'Datos no válidos' }, { status: 400 });
+    }
+    if (!(await rateLimit(`redeem:${clientIp(req)}:${cleanPhone}`, 5, 3600))) return tooMany();
 
     // 1. Validar código en TURSO (Base de datos primaria de 9 GB)
     const codeResult = await executeTurso(
@@ -37,11 +42,14 @@ export async function POST(req: NextRequest) {
 
     const durationDays = codeRecord.duration_days || 30;
 
-    // 2. Marcar código como canjeado en Turso
-    await executeTurso(
-      'UPDATE activation_codes SET is_redeemed = 1, redeemed_by_phone = ?, redeemed_at = CURRENT_TIMESTAMP WHERE code = ?;',
+    // 2. Reclamar el código atómicamente (evita doble canje concurrente)
+    const claim = await executeTurso(
+      'UPDATE activation_codes SET is_redeemed = 1, redeemed_by_phone = ?, redeemed_at = CURRENT_TIMESTAMP WHERE code = ? AND is_redeemed = 0;',
       [cleanPhone, cleanCode]
     );
+    if (!claim.rowsAffected) {
+      return NextResponse.json({ success: false, error: 'Este código ya fue canjeado.' }, { status: 409 });
+    }
 
     // 3. Actualizar o crear perfil de usuario en Turso
     const userResult = await executeTurso(
@@ -89,6 +97,6 @@ export async function POST(req: NextRequest) {
 
   } catch (err: any) {
     console.error('Turso Redeem Error:', err);
-    return NextResponse.json({ error: err.message || 'Error procesando el canje' }, { status: 500 });
+    return NextResponse.json({ error: 'Error procesando el canje' }, { status: 500 });
   }
 }
