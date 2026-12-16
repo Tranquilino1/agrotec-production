@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
     const imageFile = formData.get('image') as File | null;
-    const phoneNumber = (formData.get('phone_number') as string) || '+240222000000';
+    const rawIdentity = String(formData.get('phone_number') || '').trim();
     const province = (formData.get('province') as string) || 'Bioko Norte';
     const organ = (formData.get('organ') as string) || 'fruit';
     const isDemo = formData.get('is_demo') === 'true';
@@ -22,18 +22,20 @@ export async function POST(req: NextRequest) {
     const PROVINCES = new Set(['Annobón','Bioko Norte','Bioko Sur','Centro Sur','Djibloho','Kie-Ntem','Litoral','Wele-Nzas']);
     const safeProvince = PROVINCES.has(province) ? province : 'Bioko Norte';
     const safeOrgan = ['fruit','leaf','stem','plant'].includes(organ) ? organ : 'fruit';
-    if (!/^\+?\d{9,15}$/.test(phoneNumber.replace(/[\s-]/g, ''))) {
-      return NextResponse.json({ error: 'Número de teléfono no válido' }, { status: 400 });
-    }
-    // Rate limits keyed by IP + device identifier: rotating phone_number
-    // alone no longer resets the allowance.
+    // Guest-first identity: Android/iOS send an installation id
+    // (android-<uuid>) in phone_number. A real phone is optional and
+    // never required to scan; quota is enforced by IP + device below.
+    const compactIdentity = rawIdentity.replace(/[\s()-]/g, '');
+    const isGuestId = /^(android|ios)-[A-Za-z0-9-]{8,64}$/.test(rawIdentity);
+    const isPhone = /^\+?\d{9,15}$/.test(compactIdentity);
+    const identity = isGuestId ? rawIdentity : isPhone ? compactIdentity : 'guest';
     const ip = clientIp(req);
-    const deviceId = String(formData.get('device_id') || formData.get('client_id') || 'unknown').slice(0, 80);
+    const deviceId = String(formData.get('device_id') || formData.get('client_id') || (isGuestId ? rawIdentity : 'unknown')).slice(0, 80);
     if (!(await rateLimit(`diagnose:min:${ip}:${deviceId}`, 5, 60))) return tooMany();
     if (isDemo && !(await rateLimit(`diagnose:demo:${ip}`, 3, 86400))) return tooMany();
     if (!isDemo && !(await rateLimit(`diagnose:day:${ip}:${deviceId}`, 30, 86400))) return tooMany();
 
-    const cleanPhone = phoneNumber.trim();
+    const cleanPhone = identity;
 
     // 1. Verificar suscripción o cuota gratuita en TURSO (Base de datos primaria)
     let isSubscribed = false;
