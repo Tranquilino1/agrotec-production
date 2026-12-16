@@ -1,3 +1,11 @@
+> [!IMPORTANT]
+> **Mapa de repositorios Agrotec — no confundir**
+>
+> - **`agrotec-production` (este repo):** backend web en Vercel, API `/api/diagnose` y `/api/assistant`, modelo local del servidor, iOS (`ios/`, rama `feature/agrotec-ios`) y releases/descargas APK.
+> - **[`AGROTEC-GUINEA`](https://github.com/Tranquilino1/AGROTEC-GUINEA):** app Android/código móvil y presentación pública del proyecto.
+>
+> No renombrar `agrotec-production`: rompería enlaces, releases y la conexión con Vercel.
+
 # Agrónomo PWA & Admin Dashboard 🇬🇶🌱
 
 Aplicación Web Progresiva (PWA) de diagnóstico agrícola por Inteligencia Artificial y Panel de Control Administrativo diseñado para **Guinea Ecuatorial**.
