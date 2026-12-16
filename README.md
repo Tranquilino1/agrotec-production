@@ -12,7 +12,7 @@ Aplicación Web Progresiva (PWA) de diagnóstico agrícola por Inteligencia Arti
 2. **Modo Fuera de Línea (Offline) con Service Worker:**
    * En zonas selváticas o remotas de Bioko y Río Muni sin cobertura 3G/4G, el Service Worker activa la pantalla [`public/offline.html`](public/offline.html) con guías agronómicas de emergencia para Cacao, Yuca y Plátano.
 3. **Visión por IA Universal (+300.000 Plantas):**
-   * Motor conectado a Google Gemini 1.5 Flash Vision capaz de identificar casi cualquier planta, hongo, plaga o deficiencia mineral del mundo.
+   * Motor de visión con proveedores gratuitos en cascada (Gemini, OpenRouter/Muse Ember, Groq y Cloudflare Workers AI) para diagnosticar plantas, hongos, plagas y deficiencias sin coste mientras no se agoten las cuotas gratuitas.
 4. **Diseño Futurista Glassmorphism:**
    * Interfaz acrílica translúcida con acentos nacionales de Guinea Ecuatorial (Verde bosque, Azul ecuatorial, Rojo libertad y Blanco puro).
 5. **Panel Administrativo Integrado:**
@@ -25,7 +25,7 @@ Aplicación Web Progresiva (PWA) de diagnóstico agrícola por Inteligencia Arti
 ### 1. Variables de Entorno (Environment Variables) en Vercel
 En tu panel de Vercel (Settings > Environment Variables), añade:
 
-* `GEMINI_API_KEY`: Tu clave de Google Gemini AI (para inferencia visual en tiempo real).
+* Proveedores de IA gratuitos en cascada: copia los nombres de [`.env.example`](.env.example). Como mínimo configura una clave entre `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY` o las credenciales de Cloudflare. El orden se controla con `AI_PROVIDER_ORDER`.
 * `NEXT_PUBLIC_SUPABASE_URL`: URL de tu proyecto en Supabase (ej: `https://xyz.supabase.co`).
 * `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Clave anónima pública de Supabase.
 * `SUPABASE_SERVICE_ROLE_KEY`: Clave de servicio de administración de Supabase.

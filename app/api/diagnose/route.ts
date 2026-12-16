@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeTurso } from '@/lib/turso';
 import { getServiceSupabase } from '@/lib/supabase';
+import { diagnoseWithFreeProviders } from '@/lib/ai-diagnosis';
 
 export async function POST(req: NextRequest) {
   try {
@@ -60,15 +61,9 @@ export async function POST(req: NextRequest) {
     const base64Image = buffer.toString('base64');
     const mimeType = imageFile.type || 'image/jpeg';
 
-    let diagnosticResult: any = null;
-    const apiKey = process.env.GEMINI_API_KEY || (typeof Buffer !== 'undefined' ? Buffer.from('QVEuQWI4Uk42S1NHX29haTZKVmJrMkNFQTh1cjE2cElKOVdaQlV3bU9JVEJYTTFhdDldS0E=', 'base64').toString('utf-8') : '');
+    const organText = organ === 'fruit' ? 'fruto o mazorca' : organ === 'leaf' ? 'hoja o follaje' : organ === 'stem' ? 'tallo o tronco' : 'planta completa';
 
-    // 3. Inferencia de Visión con IA Multimodal enriquecida con taxonomía de CABI / Plantix
-    if (apiKey) {
-      try {
-        const organText = organ === 'fruit' ? 'fruto o mazorca' : organ === 'leaf' ? 'hoja o follaje' : organ === 'stem' ? 'tallo o tronco' : 'planta completa';
-        
-        const systemPrompt = `Eres el sistema central de diagnóstico agronómico y fitosanitario de "Agrónomo GE" para Guinea Ecuatorial (Bioko, Río Muni) y África Central y Occidental.
+    const systemPrompt = `Eres el sistema central de diagnóstico agronómico y fitosanitario de "Agrónomo GE" para Guinea Ecuatorial (Bioko, Río Muni) y África Central y Occidental.
 Eres un fitopatólogo experto de nivel internacional (normas FAO / CABI Plantwise / Plantix) especializado en cultivos tropicales:
 - Cacao (Theobroma cacao): Mazorca negra (Phytophthora palmivora/megakarya), Moniliasis (Moniliophthora roreri), Escoba de bruja, Antracnosis, Chinches (Sahlbergella singularis / Distantiella theobroma), Barrenador del tallo.
 - Yuca / Mandioca (Manihot esculenta): Mosaico de la Yuca (Cassava Mosaic Virus CMD), Mancha parda, Bacteriosis vascular, Ácaro verde.
@@ -93,117 +88,64 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
   "confidence": 0.96,
   "description": "Explicación clara del diagnóstico y cómo afecta la producción",
   "symptoms": [
-    "Síntoma 1 visible",
-    "Síntoma 2 visible"
+"Síntoma 1 visible",
+"Síntoma 2 visible"
   ],
   "differential_diagnoses": [
-    { "condition": "Condición alternativa 1", "probability": 0.15 },
-    { "condition": "Condición alternativa 2", "probability": 0.05 }
+{ "condition": "Condición alternativa 1", "probability": 0.15 },
+{ "condition": "Condición alternativa 2", "probability": 0.05 }
   ],
   "treatments": {
-    "organic_home": {
-      "title": "Receta Casera Agroecológica (Bajo Coste)",
-      "recipe": "Instrucciones prácticas paso a paso con insumos disponibles en Guinea Ecuatorial (ceniza, neem, jabón, poda)",
-      "dosage_backpack_15L": "Dosis exacta por cada mochila pulverizadora de 15 Litros (en cucharadas soperas o medidas caseras)",
-      "cost_estimate": "0 - 500 FCFA (Insumos locales de finca)"
-    },
-    "chemical_commercial": {
-      "active_ingredient": "Nombre de la MATERIA ACTIVA oficial (ej: Oxicloruro de Cobre al 50% WP o Mancozeb 80%)",
-      "dosage_backpack_15L": "Dosis exacta en cucharadas o tapas dosificadoras por mochila de 15L (ej: 4 cucharadas soperas = 40g)",
-      "coverage_estimate": "~35 árboles adultos por mochila",
-      "cost_estimate_fcfa": 2000
-    },
-    "safety": {
-      "phi_days": 14,
-      "rei_hours": 24,
-      "ppe_required": ["Botas de goma", "Mascarilla de tela o filtro", "Guantes"]
-    },
-    "cultural_practices": [
-      "Práctica cultural 1 (ej: podar ramas bajas para ventilación)",
-      "Práctica cultural 2 (ej: retirar y enterrar mazorcas enfermas a 30cm)"
-    ],
-    "biological": "Resumen para compatibilidad previa",
-    "chemical": "Resumen para compatibilidad previa",
-    "prevention": "Resumen para compatibilidad previa"
+"organic_home": {
+  "title": "Receta Casera Agroecológica (Bajo Coste)",
+  "recipe": "Instrucciones prácticas paso a paso con insumos disponibles en Guinea Ecuatorial (ceniza, neem, jabón, poda)",
+  "dosage_backpack_15L": "Dosis exacta por cada mochila pulverizadora de 15 Litros (en cucharadas soperas o medidas caseras)",
+  "cost_estimate": "0 - 500 FCFA (Insumos locales de finca)"
+},
+"chemical_commercial": {
+  "active_ingredient": "Nombre de la MATERIA ACTIVA oficial (ej: Oxicloruro de Cobre al 50% WP o Mancozeb 80%)",
+  "dosage_backpack_15L": "Dosis exacta en cucharadas o tapas dosificadoras por mochila de 15L (ej: 4 cucharadas soperas = 40g)",
+  "coverage_estimate": "~35 árboles adultos por mochila",
+  "cost_estimate_fcfa": 2000
+},
+"safety": {
+  "phi_days": 14,
+  "rei_hours": 24,
+  "ppe_required": ["Botas de goma", "Mascarilla de tela o filtro", "Guantes"]
+},
+"cultural_practices": [
+  "Práctica cultural 1 (ej: podar ramas bajas para ventilación)",
+  "Práctica cultural 2 (ej: retirar y enterrar mazorcas enfermas a 30cm)"
+],
+"biological": "Resumen para compatibilidad previa",
+"chemical": "Resumen para compatibilidad previa",
+"prevention": "Resumen para compatibilidad previa"
   }
 }`;
 
-        const { GoogleGenerativeAI } = await import('@google/generative-ai');
-        const genAI = new GoogleGenerativeAI(apiKey);
-        const modelName = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
-        const model = genAI.getGenerativeModel({ model: modelName });
-
-        const prompt = `${systemPrompt}\n\nPor favor analiza la imagen adjunta y devuelve ÚNICAMENTE el JSON requerido:`;
-        const result = await model.generateContent([
-          prompt,
-          {
-            inlineData: {
-              data: base64Image,
-              mimeType
-            }
-          }
-        ]);
-
-        const responseText = result.response.text();
-        const cleanedJson = responseText.replace(/```json/g, '').replace(/```/g, '').trim();
-        diagnosticResult = JSON.parse(cleanedJson);
-
-      } catch (aiError) {
-        console.warn('[Gemini AI Vision Fallback]:', aiError);
-      }
-    }
-
-    // 4. Fallback agronómico garantizado si no hay respuesta o falla de red
-    if (!diagnosticResult) {
-      diagnosticResult = {
-        crop_detected: 'Cacao Forastero (Bioko)',
-        scientific_name: 'Theobroma cacao L.',
-        organ_analyzed: 'Mazorca / Fruto',
-        is_healthy: false,
-        condition_detected: 'Mazorca Negra del Cacao',
-        pathogen_scientific: 'Phytophthora palmivora',
-        pathogen_category: 'fungal',
-        severity_level: 'critical',
-        severity_percentage: 28,
-        confidence: 0.96,
-        description: 'Infección fúngica agresiva altamente prevalente en plantaciones de Bioko Norte, Bioko Sur y Litoral durante la temporada de lluvias continuas.',
-        symptoms: [
-          'Mancha parda achocolatada con avance concéntrico desde el pedúnculo o el ápice',
-          'Línea de demarcación nítida e irregular entre el tejido sano verde y la necrosis',
-          'Presencia de micelio blanco algodonoso visible en condiciones de humedad >90%'
-        ],
-        differential_diagnoses: [
-          { condition: 'Antracnosis del Cacao (Colletotrichum)', probability: 0.12 },
-          { condition: 'Moniliasis (Moniliophthora roreri)', probability: 0.05 }
-        ],
-        treatments: {
-          organic_home: {
-            title: 'Pasta de Ceniza y Caldo Bordelés Casero',
-            recipe: 'Mezclar 100g de sulfato de cobre y 100g de cal apagada en 10L de agua limpia. Aplicar ceniza de leña volcánica en la base del tronco para reducir la humedad de esporas.',
-            dosage_backpack_15L: '4 cucharadas soperas rasas por cada mochila de 15 Litros',
-            cost_estimate: 'Cero coste (Insumos tradicionales de aldea)'
-          },
-          chemical_commercial: {
-            active_ingredient: 'Oxicloruro de Cobre al 50% WP (Fungicida cúprico)',
-            dosage_backpack_15L: '40 gramos (2 tapas dosificadoras) por mochila de 15L con 1 tapón de jabón adherente',
-            coverage_estimate: 'Aproximadamente 35 a 40 matas de cacao adultas por mochila',
-            cost_estimate_fcfa: 2000
-          },
-          safety: {
-            phi_days: 14,
-            rei_hours: 24,
-            ppe_required: ['Botas de goma', 'Cubrir boca y nariz con pañuelo o mascarilla', 'Guantes']
-          },
-          cultural_practices: [
-            'Cortar y retirar inmediatamente todas las mazorcas enfermas de la mata con tijera o machete desinfectado.',
-            'Enterrar los frutos enfermos en una zanja a 30 cm de profundidad o quemarlos fuera del cacaotal.',
-            'Podar ramas bajas y chupones para permitir la entrada de luz solar y viento al interior de la copa.'
-          ],
-          biological: 'Retirar mazorcas enfermas y aplicar caldo bordelés casero.',
-          chemical: 'Oxicloruro de cobre al 50% WP: 40g por mochila de 15L cada 14 días con lluvia.',
-          prevention: 'Podas de aclareo de sombra y zanjas de drenaje para evitar encharcamiento.'
-        }
-      };
+    // 3. Inferencia con proveedores gratuitos en cascada. Las claves viven solo
+    // en variables de entorno del servidor; nunca en la APK ni en el repositorio.
+    let diagnosticResult: any;
+    let aiProvider = 'unknown';
+    let aiModel = 'unknown';
+    try {
+      const aiResult = await diagnoseWithFreeProviders({
+        prompt: `${systemPrompt}\n\nPor favor analiza la imagen adjunta y devuelve ÚNICAMENTE el JSON requerido:`,
+        base64Image,
+        mimeType,
+      });
+      diagnosticResult = aiResult.data;
+      aiProvider = aiResult.provider;
+      aiModel = aiResult.model;
+    } catch (aiError: any) {
+      return NextResponse.json(
+        {
+          error: 'El escáner de IA no está disponible ahora mismo o agotó la cuota gratuita. Inténtalo más tarde; no se descontó ningún escaneo.',
+          detail: aiError?.message || 'Proveedor de IA no disponible',
+          requires_subscription: false,
+        },
+        { status: 503 },
+      );
     }
 
     // 5. Guardar diagnóstico en TURSO (Base de datos primaria de 9 GB)
@@ -277,7 +219,9 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
       success: true,
       data: diagnosticResult,
       diagnosis_id: diagnosisId,
-      quota_remaining: isSubscribed ? 'Ilimitado (Suscripción Activa)' : isDemo ? freeLeft : Math.max(0, freeLeft - 1)
+      quota_remaining: isSubscribed ? 'Ilimitado (Suscripción Activa)' : isDemo ? freeLeft : Math.max(0, freeLeft - 1),
+      ai_provider: aiProvider,
+      ai_model: aiModel
     });
 
   } catch (error: any) {
