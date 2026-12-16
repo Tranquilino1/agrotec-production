@@ -9,11 +9,15 @@ function requiredEnv(name: string): string {
   if (!value) throw new Error(`Missing required environment variable: ${name}`);
   return value;
 }
-const RAW_URL = requiredEnv('TURSO_DATABASE_URL');
-const AUTH_TOKEN = requiredEnv('TURSO_AUTH_TOKEN');
+// Lazy: evaluated per request so `next build` does not need the secrets.
+function tursoConfig() {
+  const raw = requiredEnv('TURSO_DATABASE_URL');
+  return {
+    httpUrl: raw.replace(/^libsql:\/\//i, 'https://').replace(/\/$/, '') + '/v2/pipeline',
+    token: requiredEnv('TURSO_AUTH_TOKEN'),
+  };
+}
 
-// Convertir libsql:// a https:// si es necesario
-const HTTP_URL = RAW_URL.replace(/^libsql:\/\//i, 'https://').replace(/\/$/, '') + '/v2/pipeline';
 
 interface TursoValue {
   type: 'null' | 'integer' | 'float' | 'text' | 'blob';
@@ -71,10 +75,11 @@ export async function executeTurso<T = any>(sql: string, args: any[] = []): Prom
     ]
   };
 
-  const response = await fetch(HTTP_URL, {
+  const { httpUrl, token } = tursoConfig();
+  const response = await fetch(httpUrl, {
     method: 'POST',
     headers: {
-      'Authorization': `Bearer ${AUTH_TOKEN}`,
+      'Authorization': `Bearer ${token}`,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify(payload)
@@ -117,10 +122,11 @@ export async function batchTurso(statements: { sql: string; args?: any[] }[]): P
   }));
   requests.push({ type: 'close' });
 
-  const response = await fetch(HTTP_URL, {
+  const { httpUrl, token } = tursoConfig();
+  const response = await fetch(httpUrl, {
     method: 'POST',
     headers: {
-      'Authorization': `Bearer ${AUTH_TOKEN}`,
+      'Authorization': `Bearer ${token}`,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({ requests })
