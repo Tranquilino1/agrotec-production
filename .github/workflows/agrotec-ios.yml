@@ -1,0 +1,55 @@
+name: Build Agrotec iOS (unsigned)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/agrotec-ios]
+    paths:
+      - "ios/**"
+      - ".github/workflows/agrotec-ios.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_15.4.app || sudo xcode-select -s /Applications/Xcode.app
+      - name: Restore app icon
+        run: |
+          for f in $(find ios -name "*.png.b64"); do base64 -D -i "$f" -o "${f%.b64}"; done
+      - name: Build unsigned app
+        run: |
+          xcodebuild \
+            -project ios/Agrotec.xcodeproj \
+            -scheme Agrotec \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+      - name: Package unsigned IPA
+        run: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "Agrotec.app" | head -1)
+          test -n "$APP"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist"
+          mkdir -p Payload ios-build
+          cp -R "$APP" Payload/
+          zip -qry ios-build/Agrotec-unsigned.ipa Payload
+          shasum -a 256 ios-build/Agrotec-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Agrotec-iOS-unsigned
+          path: ios-build/Agrotec-unsigned.ipa
+      - name: Commit IPA to branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ios-build/Agrotec-unsigned.ipa
+          git commit -m "build(ios): Agrotec unsigned IPA [skip ci]" || exit 0
+          git push origin HEAD:${{ github.ref_name }}
