@@ -6,9 +6,43 @@
 >
 > No renombrar `agrotec-production`: rompería enlaces, releases y la conexión con Vercel.
 
-# Agrónomo PWA & Admin Dashboard 🇬🇶🌱
+# Agrotec — IA Agrícola Guinea Ecuatorial 🇬🇶🌱
 
-Aplicación Web Progresiva (PWA) de diagnóstico agrícola por Inteligencia Artificial y Panel de Control Administrativo diseñado para **Guinea Ecuatorial**.
+Aplicación Web Progresiva (PWA) de diagnóstico agrícola por Inteligencia Artificial y Panel de Control Administrativo diseñado para **Guinea Ecuatorial**, creada por **AiDA**.
+
+## Estado y reglas vigentes (2026-12-17, última actualización)
+
+- **Proyecto separado de Doctor Evuna / Salud Guinea:** repos, backends,
+  claves y despliegues independientes. No mezclar.
+- **Producción:** https://agrotec-production.vercel.app · Tienda:
+  https://tranquilino1.github.io/agrotec-production/
+- **Android:** Agrotec **3.3 corregida** (`versionCode 9` / 3.3.0), APK
+  firmada v2+v3 instalable, 47 MB, SHA-256
+  `84f7a7ca16e4227ed6199dec45f95ed0cbf5485e312ba3cb4a77b6e0f1b7d471`;
+  AAB firmado para Google Play. La 3.3 anterior daba error de instalación
+  (`resources.arsc` comprimido): ignorarla/borrarla de Descargas.
+- **Voz:** Gemini Live por defecto en diagnóstico/tratamiento/asistente
+  (PWA en producción y APK 3.2+; token efímero del servidor, modelo
+  `gemini-4-live`, interrupción natural; TTS básico solo respaldo sin
+  conexión, con aviso en pantalla). Iconos profesionales grises
+  (play/pausa/stop/sonido/papelera) y navegación inferior centrada.
+- **Historial:** eliminar diagnóstico/fotos o todo el historial
+  permanentemente, con confirmación.
+- **Acceso usuarios comunes: 30 días, como estaba.** Decisión de Aris
+  (2026-12-17): **no bloquear al día 7**; la idea quedó descartada
+  («olvídalo»). Sigue el **modo ilimitado de escaneos hasta que Aris
+  decida lo contrario** (antiabuso 30/min).
+- **Consumo IA:** aviso al 50/75/90 % del presupuesto combinado
+  Agrotec+Doctor Evuna (monitor cada 6 h); al 50 % se avisa a Aris para
+  cancelar el uso libre / pasar a suscripción. Nada se cancela solo.
+- **REA (2026-12-17):** sin secretos en la APK; pendiente puerta de
+  calidad de foto antes de clasificar y aligerar runtimes/ABI.
+- **Venta:** suscripción mensual por Google Play; paquete Play listo.
+  Pendiente: cuenta Play Console (25 USD una vez, sin oferta estudiante),
+  Play Billing, privacidad en HTTPS, prueba cerrada Play, prueba real
+  cámara/voz en Galaxy A14 y rotación de secretos antiguos
+  Supabase/Turso (aplazada por Aris, no reabrir sin su petición).
+
 
 ---
 
