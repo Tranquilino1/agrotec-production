@@ -9,7 +9,7 @@ export default function LiveVoice({context}:{context:string}){
    const r=await fetch('/api/voice-live/token',{method:'POST'}); if(!r.ok) throw new Error('token'); const {token,model}=await r.json();
    stream.current=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
    ctx.current=new AudioContext(); playAt.current=ctx.current.currentTime;
-   const socket=new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(token)}`); ws.current=socket;
+   const socket=new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(token)}`); ws.current=socket;
    socket.onopen=()=>{socket.send(JSON.stringify({setup:{model:`models/${model}`,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Charon'}}}},systemInstruction:{parts:[{text:`Eres el asistente agrícola de Agrotec para Guinea Ecuatorial. Habla español natural, frases cortas, con pausas. Explica este diagnóstico y responde preguntas sin inventar dosis peligrosas. Contexto: ${context.slice(0,3000)}`}]},inputAudioTranscription:{},outputAudioTranscription:{}}}));
     setTimeout(()=>socket.send(JSON.stringify({clientContent:{turns:[{role:'user',parts:[{text:'Salúdame y resume el diagnóstico en voz alta.'}]}],turnComplete:true}})),400);
     const src=ctx.current!.createMediaStreamSource(stream.current!); const proc=ctx.current!.createScriptProcessor(4096,1,1); src.connect(proc); proc.connect(ctx.current!.destination);
