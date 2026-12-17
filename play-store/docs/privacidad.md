@@ -1,0 +1,2 @@
+# Política de privacidad — Agrotec
+Agrotec procesa las fotos de cultivos que el usuario envía para generar un diagnóstico agrícola. Las imágenes se envían al servidor solo para el análisis y no se venden ni se comparten con terceros con fines publicitarios. El modo offline analiza en el propio dispositivo. No se recogen datos de salud ni financieros; los pagos de suscripción los gestiona Google Play. El usuario puede solicitar la eliminación de sus datos escribiendo a thetrapkinzofafrica@gmail.com. Publicar esta política en una URL HTTPS antes del lanzamiento.
