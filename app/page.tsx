@@ -25,6 +25,7 @@ import {
   ThermometerSnowflake,
   ExternalLink
 } from 'lucide-react';
+import LiveVoice from './live-voice';
 
 // Cultivos prioritarios en Guinea Ecuatorial
 const CROP_CATEGORIES = [
@@ -653,6 +654,7 @@ export default function AgrotecPwaApp() {
                       <p className="text-[11px] text-slate-300 leading-relaxed pt-1">
                         {diagnosticResult.description}
                       </p>
+                      <LiveVoice context={`${diagnosticResult.crop_detected}. ${diagnosticResult.condition_detected}. ${diagnosticResult.description}`} />
                     </div>
 
                     {/* Medidor visual de daño foliar */}
