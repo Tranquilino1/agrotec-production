@@ -1,5 +1,6 @@
 'use client';
 import React,{useRef,useState} from 'react';
+import { AudioLines, Square } from 'lucide-react';
 /**
  * Diagnosis voice: Gemini Live by default (fluid, human-like streaming audio).
  * Listening does NOT require microphone permission. Basic browser TTS is only
@@ -24,5 +25,5 @@ export default function LiveVoice({context}:{context:string}){
    socket.onclose=()=>{if(!gotAudio.current&&ws.current){stop();fallback();}};
   }catch{fallback();}
  };
- return <div className="space-y-1"><button onClick={start} className="w-full rounded-xl bg-emerald-600 px-4 py-3 font-bold text-white">🎙️ {state?'Detener voz':'Escuchar diagnóstico · Voz Gemini Live'}</button>{state&&<p className="text-center text-[11px] text-emerald-300">{state}</p>}</div>;
+ return <div className="space-y-1.5 pt-1"><button onClick={start} className="w-full rounded-2xl bg-[#0B3D24] hover:bg-[#00732F] px-4 py-3.5 font-bold text-white text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#0B3D24]/25 active:scale-[.98] transition-all">{state?<Square className="w-4 h-4"/>:<AudioLines className="w-5 h-5"/>} {state?'Detener voz':'Escuchar diagnóstico · Voz Gemini Live'}</button>{state&&<p className="text-center text-[11px] font-semibold text-[#0B6B34]">{state}</p>}</div>;
 }
