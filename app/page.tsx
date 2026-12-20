@@ -1177,24 +1177,24 @@ export default function AgrotecPwaApp() {
                     <div className="flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                       <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#0E7A3C]">
-                        Instalador Oficial Android
+                        Instalador Oficial Android · 3.6.1
                       </span>
                     </div>
                     <h2 className="text-sm font-bold text-[#0C2417] leading-tight">
                       Instala Agrotec en tu Teléfono
                     </h2>
                     <p className="text-[11px] text-[#43584A] leading-relaxed">
-                      Descarga directa de la aplicación nativa firmada (.apk) para uso con baja cobertura en parcelas.
+                      Descarga directa de la aplicación nativa firmada (.apk, 49,4 MB) para uso con baja cobertura en parcelas. ¿iPhone? Tienes la guía iOS con SideStore más abajo.
                     </p>
 
                     <div className="flex items-center gap-2 pt-1">
                       <a
-                        href="/Agrotec_3.1.apk"
-                        download="Agrotec_3.1.apk"
+                        href="/descargas/Agrotec-3.6.1.apk"
+                        download="Agrotec-3.6.1.apk"
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B3D24] hover:bg-[#00732F] text-white font-bold text-xs shadow-lg transition-all active:scale-95"
                       >
                         <Download className="w-3.5 h-3.5" />
-                        Descargar APK (0.8 MB)
+                        Descargar APK 3.6.1 (49,4 MB)
                       </a>
                       <button
                         onClick={() => setShowQrModal(true)}
@@ -1212,8 +1212,8 @@ export default function AgrotecPwaApp() {
                     title="Toca para ampliar el QR"
                   >
                     <img 
-                      src="/qr-apk.svg" 
-                      alt="QR APK" 
+                      src="/qr-android.svg" 
+                      alt="QR descarga Agrotec 3.6.1 Android" 
                       className="w-16 h-16 object-contain"
                     />
                     <span className="text-[9px] font-bold text-emerald-950 mt-0.5">Escanear</span>
@@ -1413,6 +1413,40 @@ export default function AgrotecPwaApp() {
         </div>
       </section>
 
+      {/* ================= DESCARGAR LA APP (ANDROID + iOS) ================= */}
+      <section id="descargar" className="w-full max-w-7xl px-4 sm:px-6 lg:px-8 mt-16 lg:mt-24 scroll-mt-24">
+        <div className="relative overflow-hidden rounded-[30px] bg-[#0B3D24] text-white px-6 py-10 sm:px-12 sm:py-14 shadow-2xl shadow-[#0B3D24]/35">
+          <img src="/sample-cacao.jpg" alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover opacity-20" />
+          <div className="absolute inset-0 bg-gradient-to-br from-[#082616]/95 via-[#0B3D24]/90 to-[#00732F]/70" aria-hidden="true" />
+          <div className="relative">
+            <p className="text-[11px] font-bold tracking-[0.22em] uppercase text-[#9FE8B8] flex items-center gap-2"><Smartphone className="w-4 h-4" /> Llévala a la finca</p>
+            <h3 className="font-display font-semibold text-3xl sm:text-5xl tracking-tight mt-3">Descarga Agrotec <em className="italic text-[#9FE8B8]">en tu teléfono.</em></h3>
+            <p className="text-white/80 text-sm sm:text-base leading-relaxed mt-3 max-w-2xl">Escanea el código QR con la cámara o toca el botón desde el móvil. Android instala directo; en iPhone te guiamos paso a paso con SideStore, sin pagar nada.</p>
+            <div className="grid sm:grid-cols-2 gap-4 mt-8 max-w-3xl">
+              <article className="rounded-[24px] bg-white text-[#0C2417] p-6 flex flex-col items-center text-center shadow-xl">
+                <span className="text-[10px] font-extrabold tracking-[0.18em] uppercase text-[#00732F]">Android · Instalación directa</span>
+                <h4 className="font-display font-semibold text-2xl mt-2">Agrotec 3.6.1</h4>
+                <p className="text-sm text-[#43584A] leading-relaxed mt-1.5">Versión nueva y firmada, lista para instalar. Android 7 o superior · 49,4 MB.</p>
+                <img src="/qr-android.svg" alt="Código QR de descarga directa de Agrotec 3.6.1 para Android" className="w-44 h-44 mt-5 rounded-2xl border-2 border-[#00732F]/30 p-2 bg-white" />
+                <a href="/descargas/Agrotec-3.6.1.apk" download="Agrotec-3.6.1.apk" className="mt-5 w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0B3D24] hover:bg-[#00732F] text-white font-bold text-sm px-5 py-3.5 shadow-lg transition-all active:scale-95">
+                  <Download className="w-4 h-4" /> Descargar APK (49,4 MB)
+                </a>
+              </article>
+              <article className="rounded-[24px] bg-white text-[#0C2417] p-6 flex flex-col items-center text-center shadow-xl">
+                <span className="text-[10px] font-extrabold tracking-[0.18em] uppercase text-[#B46A28]">iPhone · Con SideStore</span>
+                <h4 className="font-display font-semibold text-2xl mt-2">Agrotec iOS 3.0.0</h4>
+                <p className="text-sm text-[#43584A] leading-relaxed mt-1.5">Con tu Apple ID gratuito · 1,3 MB. El QR abre las instrucciones paso a paso.</p>
+                <img src="/qr-ios.svg" alt="Código QR de las instrucciones de instalación de Agrotec en iPhone" className="w-44 h-44 mt-5 rounded-2xl border-2 border-[#B46A28]/35 p-2 bg-white" />
+                <a href="/ios.html" className="mt-5 w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0B3D24] hover:bg-[#00732F] text-white font-bold text-sm px-5 py-3.5 shadow-lg transition-all active:scale-95">
+                  <Smartphone className="w-4 h-4" /> Cómo instalar en iPhone
+                </a>
+                <p className="text-[11px] text-[#7a4a12] bg-[#FBF0DC] border border-[#B46A28]/35 rounded-xl px-3 py-2 mt-3 leading-relaxed">Sin letra pequeña: viene sin firma de Apple y con el diseño anterior; se instala con SideStore/AltStore y caduca a los 7 días, renovable gratis.</p>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <footer className="w-full max-w-7xl px-4 sm:px-6 lg:px-8 mt-14 pb-32 lg:pb-14">
         <div className="border-t border-[#0B3D24]/12 pt-8 flex flex-col md:flex-row md:items-center gap-6 justify-between">
           <div className="flex items-center gap-3">
@@ -1532,31 +1566,34 @@ export default function AgrotecPwaApp() {
             <div>
               <h3 className="font-extrabold text-base text-[#0C2417]">Instalar Agrotec</h3>
               <p className="text-xs text-[#43584A] mt-1">
-                Apunta con la cámara de tu teléfono al código QR para iniciar la descarga automática de la APK.
+                Apunta con la cámara al QR de tu teléfono: Android descarga la APK 3.6.1 directa; iPhone abre la guía de instalación con SideStore.
               </p>
             </div>
 
             {/* Código QR grande de alta definición */}
-            <div className="bg-white p-4 rounded-3xl shadow-2xl border-4 border-emerald-400/50">
-              <img 
-                src="/qr-apk.svg" 
-                alt="Código QR APK Agrotec"
-                className="w-52 h-52 object-contain"
-              />
+            <div className="grid grid-cols-2 gap-3 w-full">
+              <div className="bg-white p-3 rounded-3xl shadow-2xl border-4 border-emerald-400/50 flex flex-col items-center gap-1.5">
+                <img src="/qr-android.svg" alt="Código QR descarga Agrotec 3.6.1 Android" className="w-full aspect-square object-contain" />
+                <span className="text-[11px] font-extrabold text-[#0B3D24]">Android 3.6.1</span>
+              </div>
+              <div className="bg-white p-3 rounded-3xl shadow-2xl border-4 border-[#B46A28]/40 flex flex-col items-center gap-1.5">
+                <img src="/qr-ios.svg" alt="Código QR guía de instalación Agrotec iPhone" className="w-full aspect-square object-contain" />
+                <span className="text-[11px] font-extrabold text-[#0B3D24]">iPhone (SideStore)</span>
+              </div>
             </div>
 
             <div className="w-full space-y-2 pt-1">
               <a
-                href="/Agrotec_3.1.apk"
-                download="Agrotec_3.1.apk"
+                href="/descargas/Agrotec-3.6.1.apk"
+                download="Agrotec-3.6.1.apk"
                 className="w-full py-3 bg-[#0B3D24] hover:bg-[#00732F] text-white font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-1.5"
               >
                 <Download className="w-4 h-4" />
-                Descargar APK Directamente (0.8 MB)
+                Descargar APK 3.6.1 Directamente (49,4 MB)
               </a>
 
               <p className="text-[10px] text-[#68796D] font-mono">
-                URL: https://agrotec-production.vercel.app/Agrotec_3.1.apk
+                Android: agrotec-production.vercel.app/descargas/Agrotec-3.6.1.apk · iPhone: agrotec-production.vercel.app/ios.html
               </p>
             </div>
           </div>
