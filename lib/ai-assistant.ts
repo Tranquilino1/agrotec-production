@@ -165,6 +165,8 @@ async function callOpenAiCompatible(
   };
   if (provider === 'openrouter') payload.provider = { data_collection: 'deny' };
   else if (provider === 'groq') payload.reasoning_effort = 'none';
+  // GLM-4.7-Flash razona por defecto y puede agotar max_tokens sin responder.
+  else if (provider === 'zai') payload.thinking = { type: 'disabled' };
 
   const json = await fetchJson(config.endpoint, {
     method: 'POST',
