@@ -1,0 +1,17 @@
+name: Build doctor-evuna-ios iOS unsigned
+on: [workflow_dispatch, push]
+jobs:
+  build:
+    runs-on: macos-14
+    defaults: {run: {working-directory: ios-apps/doctor-evuna-ios}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20}
+      - run: npm install && npx cap add ios && npx cap sync ios
+      - run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry DoctorEvuna-6.7-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: {name: doctor-evuna-ios-unsigned, path: "ios-apps/doctor-evuna-ios/*.ipa", retention-days: 90}
