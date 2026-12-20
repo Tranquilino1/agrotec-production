@@ -4,6 +4,7 @@ import { getServiceSupabase } from '@/lib/supabase';
 import { diagnoseWithFreeProviders } from '@/lib/ai-diagnosis';
 import { diagnoseWithLocalModel, LOCAL_MODEL_NAME } from '@/lib/local-diagnosis';
 import { clientIp, rateLimit, tooMany, sanitizeDiagnosis } from '@/lib/security';
+import { recordUsage } from '@/lib/usage';
 import sharp from 'sharp';
 
 export async function POST(req: NextRequest) {
@@ -260,6 +261,7 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
       // Respaldo silencioso
     }
 
+    if (!usedLocalModel) await recordUsage('diagnose');
     return NextResponse.json({
       success: true,
       data: diagnosticResult,

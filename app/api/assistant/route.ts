@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { answerWithFreeProviders } from '@/lib/ai-assistant';
 import { clientIp, rateLimit, tooMany } from '@/lib/security';
+import { recordUsage } from '@/lib/usage';
 
 const PROVINCES = new Set([
   'Annobón', 'Bioko Norte', 'Bioko Sur', 'Centro Sur', 'Djibloho',
@@ -72,6 +73,7 @@ export async function POST(req: NextRequest) {
       history,
     });
 
+    await recordUsage('assistant');
     return NextResponse.json({
       success: true,
       answer: result.answer,
