@@ -19,7 +19,10 @@ export type DiagnosisProviderResult = {
   attempts: DiagnosisAttempt[];
 };
 
-const PROVIDER_TIMEOUT_MS = 45_000;
+// Timeout por intento (no por cascada): con hasta 7 proveedores, 45 s por
+// intento haría esperar minutos al agricultor. 25 s basta para visión y el
+// failover pasa al siguiente proveedor sin reintentar el mismo.
+const PROVIDER_TIMEOUT_MS = 25_000;
 
 function parseDiagnosisJson(text: string): any {
   const cleaned = text
@@ -63,7 +66,11 @@ async function fetchJson(url: string, init: RequestInit): Promise<any> {
       json = null;
     }
     if (!response.ok) {
-      const detail = json?.error?.message || json?.errors?.[0]?.message || body.slice(0, 240);
+      const detail =
+        json?.error?.message ||
+        (typeof json?.error === 'string' ? json.error : null) ||
+        json?.errors?.[0]?.message ||
+        body.slice(0, 240);
       const error = new Error(detail || `HTTP ${response.status}`) as Error & { status?: number };
       error.status = response.status;
       throw error;
@@ -78,26 +85,81 @@ function imageDataUrl(input: DiagnosisInput): string {
   return `data:${input.mimeType};base64,${input.base64Image}`;
 }
 
+type OpenAiCompatibleProvider = 'openrouter' | 'groq' | 'cerebras' | 'sambanova' | 'zai';
+
+// Proveedores OpenAI-compatibles con visión. Solo entran en la cascada si su
+// clave existe (ver configuredProviders); sin clave se saltan sin error.
+// response_format json_object solo se envía a openrouter/groq, que lo
+// soportan seguro; en el resto el parser ya extrae el JSON del texto.
+const OPENAI_COMPATIBLE: Record<
+  OpenAiCompatibleProvider,
+  { endpoint: string; apiKeyEnv: string; modelEnv: string; defaultModel: string; jsonObject: boolean }
+> = {
+  openrouter: {
+    endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+    apiKeyEnv: 'OPENROUTER_API_KEY',
+    modelEnv: 'OPENROUTER_MODEL',
+    defaultModel: 'meta/muse-ember-1.1:free',
+    jsonObject: true,
+  },
+  groq: {
+    endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+    apiKeyEnv: 'GROQ_API_KEY',
+    modelEnv: 'GROQ_MODEL',
+    defaultModel: 'qwen/qwen3.8-27b',
+    jsonObject: true,
+  },
+  cerebras: {
+    endpoint: 'https://api.cerebras.ai/v1/chat/completions',
+    apiKeyEnv: 'CEREBRAS_API_KEY',
+    modelEnv: 'CEREBRAS_VISION_MODEL',
+    defaultModel: 'qwen-3.8-27b',
+    jsonObject: false,
+  },
+  sambanova: {
+    endpoint: 'https://api.sambanova.ai/v1/chat/completions',
+    apiKeyEnv: 'SAMBANOVA_API_KEY',
+    modelEnv: 'SAMBANOVA_VISION_MODEL',
+    defaultModel: 'gemma-4-31B-it',
+    jsonObject: false,
+  },
+  zai: {
+    endpoint: 'https://api.z.ai/api/paas/v4/chat/completions',
+    apiKeyEnv: 'ZAI_API_KEY',
+    modelEnv: 'ZAI_VISION_MODEL',
+    defaultModel: 'glm-4.6v-flash',
+    jsonObject: false,
+  },
+};
+
+function extractContent(json: any): string {
+  const content = json?.choices?.[0]?.message?.content;
+  if (typeof content === 'string') return content;
+  // Algunos proveedores devuelven el contenido como partes [{type:'text',text}].
+  if (Array.isArray(content)) {
+    const text = content
+      .map((part: any) => (typeof part?.text === 'string' ? part.text : ''))
+      .join('');
+    if (text) return text;
+  }
+  throw new Error('Respuesta sin contenido de texto');
+}
+
 async function callOpenAiCompatible(
-  provider: 'openrouter' | 'groq',
+  provider: OpenAiCompatibleProvider,
   input: DiagnosisInput,
 ): Promise<{ data: any; model: string }> {
-  const isOpenRouter = provider === 'openrouter';
-  const apiKey = isOpenRouter ? process.env.OPENROUTER_API_KEY : process.env.GROQ_API_KEY;
-  if (!apiKey) throw new Error(`Falta ${isOpenRouter ? 'OPENROUTER_API_KEY' : 'GROQ_API_KEY'}`);
+  const config = OPENAI_COMPATIBLE[provider];
+  const apiKey = process.env[config.apiKeyEnv];
+  if (!apiKey) throw new Error(`Falta ${config.apiKeyEnv}`);
 
-  const model = isOpenRouter
-    ? process.env.OPENROUTER_MODEL || 'meta/muse-ember-1.1:free'
-    : process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
-  const endpoint = isOpenRouter
-    ? 'https://openrouter.ai/api/v1/chat/completions'
-    : 'https://api.groq.com/openai/v1/chat/completions';
+  const model = process.env[config.modelEnv] || config.defaultModel;
 
   const payload: Record<string, unknown> = {
     model,
     temperature: 0.1,
     max_tokens: 1800,
-    response_format: { type: 'json_object' },
+    ...(config.jsonObject ? { response_format: { type: 'json_object' } } : {}),
     messages: [
       {
         role: 'user',
@@ -109,18 +171,18 @@ async function callOpenAiCompatible(
     ],
   };
 
-  if (isOpenRouter) {
+  if (provider === 'openrouter') {
     payload.provider = { data_collection: 'deny' };
-  } else {
+  } else if (provider === 'groq') {
     payload.reasoning_effort = 'none';
   }
 
-  const json = await fetchJson(endpoint, {
+  const json = await fetchJson(config.endpoint, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
-      ...(isOpenRouter
+      ...(provider === 'openrouter'
         ? {
             'HTTP-Referer': process.env.NEXT_PUBLIC_APP_URL || 'https://agrotec-production.vercel.app',
             'X-Title': 'Agrotec Guinea Ecuatorial',
@@ -130,9 +192,7 @@ async function callOpenAiCompatible(
     body: JSON.stringify(payload),
   });
 
-  const content = json?.choices?.[0]?.message?.content;
-  if (typeof content !== 'string') throw new Error('Respuesta sin contenido de texto');
-  return { data: parseDiagnosisJson(content), model: json?.model || model };
+  return { data: parseDiagnosisJson(extractContent(json)), model: json?.model || model };
 }
 
 async function callGemini(input: DiagnosisInput): Promise<{ data: any; model: string }> {
@@ -148,9 +208,15 @@ async function callGemini(input: DiagnosisInput): Promise<{ data: any; model: st
       responseMimeType: 'application/json',
     },
   });
-  const result = await generativeModel.generateContent([
-    input.prompt,
-    { inlineData: { data: input.base64Image, mimeType: input.mimeType } },
+  // Mismo timeout por intento que el resto de proveedores.
+  const result = await Promise.race([
+    generativeModel.generateContent([
+      input.prompt,
+      { inlineData: { data: input.base64Image, mimeType: input.mimeType } },
+    ]),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Tiempo agotado')), PROVIDER_TIMEOUT_MS),
+    ),
   ]);
   return { data: parseDiagnosisJson(result.response.text()), model };
 }
@@ -195,22 +261,31 @@ const PROVIDERS = {
   openrouter: (input: DiagnosisInput) => callOpenAiCompatible('openrouter', input),
   groq: (input: DiagnosisInput) => callOpenAiCompatible('groq', input),
   cloudflare: callCloudflare,
+  cerebras: (input: DiagnosisInput) => callOpenAiCompatible('cerebras', input),
+  sambanova: (input: DiagnosisInput) => callOpenAiCompatible('sambanova', input),
+  zai: (input: DiagnosisInput) => callOpenAiCompatible('zai', input),
 } as const;
 
 type ProviderName = keyof typeof PROVIDERS;
 
+function hasCredentials(provider: ProviderName): boolean {
+  if (provider === 'gemini') return Boolean(process.env.GEMINI_API_KEY);
+  if (provider === 'cloudflare') {
+    return Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN);
+  }
+  return Boolean(process.env[OPENAI_COMPATIBLE[provider].apiKeyEnv]);
+}
+
 function configuredProviders(): ProviderName[] {
-  const requested = (process.env.AI_PROVIDER_ORDER || 'gemini,openrouter,groq,cloudflare')
+  const requested = (
+    process.env.AI_PROVIDER_ORDER || 'gemini,openrouter,groq,cloudflare,cerebras,sambanova,zai'
+  )
     .split(',')
     .map((value) => value.trim().toLowerCase())
     .filter((value): value is ProviderName => value in PROVIDERS);
 
-  return requested.filter((provider) => {
-    if (provider === 'gemini') return Boolean(process.env.GEMINI_API_KEY);
-    if (provider === 'openrouter') return Boolean(process.env.OPENROUTER_API_KEY);
-    if (provider === 'groq') return Boolean(process.env.GROQ_API_KEY);
-    return Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN);
-  });
+  // Sin clave se salta sin error; sin duplicados (nunca reintentar el mismo).
+  return Array.from(new Set(requested)).filter(hasCredentials);
 }
 
 export async function diagnoseWithFreeProviders(
@@ -219,7 +294,7 @@ export async function diagnoseWithFreeProviders(
   const providers = configuredProviders();
   if (providers.length === 0) {
     throw new Error(
-      'No hay proveedor de IA configurado. Añade GEMINI_API_KEY, OPENROUTER_API_KEY, GROQ_API_KEY o credenciales de Cloudflare en el servidor.',
+      'No hay proveedor de IA configurado. Añade GEMINI_API_KEY, OPENROUTER_API_KEY, GROQ_API_KEY, CEREBRAS_API_KEY, SAMBANOVA_API_KEY, ZAI_API_KEY o credenciales de Cloudflare en el servidor.',
     );
   }
 
