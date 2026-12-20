@@ -125,6 +125,16 @@ const OPENAI_COMPATIBLE: Record<
   },
 };
 
+// Sanea una clave pegada a mano en Vercel: espacios/saltos, comillas
+// envolventes y prefijo "Bearer " duplicado (causas típicas de 401).
+function cleanKey(raw: string | undefined): string {
+  return (raw || '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .replace(/^Bearer\s+/i, '')
+    .replace(/\s+/g, '');
+}
+
 function extractContent(json: any): string {
   const content = json?.choices?.[0]?.message?.content;
   if (typeof content === 'string') return content;
@@ -143,7 +153,7 @@ async function callOpenAiCompatible(
   prompt: string,
 ): Promise<string> {
   const config = OPENAI_COMPATIBLE[provider];
-  const apiKey = process.env[config.apiKeyEnv];
+  const apiKey = cleanKey(process.env[config.apiKeyEnv]);
   if (!apiKey) throw new Error('Proveedor no configurado');
   const model = process.env[config.modelEnv] || config.defaultModel;
   const payload: Record<string, unknown> = {
