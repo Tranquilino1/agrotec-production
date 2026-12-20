@@ -2,7 +2,7 @@ name: Build aida-ios iOS unsigned
 on: [workflow_dispatch, push]
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-latest
     defaults: {run: {working-directory: ios-apps/aida-ios}}
     steps:
       - uses: actions/checkout@v4
