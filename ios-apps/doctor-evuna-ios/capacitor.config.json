@@ -1,0 +1,12 @@
+{
+  "appId": "com.saludge.app",
+  "appName": "Doctor Evuna",
+  "webDir": "www",
+  "server": {
+    "url": "https://salud-guinea.vercel.app",
+    "cleartext": false
+  },
+  "ios": {
+    "contentInset": "always"
+  }
+}

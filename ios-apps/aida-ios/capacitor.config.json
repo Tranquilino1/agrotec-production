@@ -1,0 +1,12 @@
+{
+  "appId": "com.aida.app",
+  "appName": "AiDA",
+  "webDir": "www",
+  "server": {
+    "url": "https://aidasaas.vercel.app/aida",
+    "cleartext": false
+  },
+  "ios": {
+    "contentInset": "always"
+  }
+}
