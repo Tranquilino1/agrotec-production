@@ -133,5 +133,25 @@
     "prefix": "asset-26.b64.",
     "out": "public/icons/logo/favicon-32.png",
     "sha256": "56326346b3d1244c71e68d426180fd0c97f3c340915721659a0af2ae03db89c7"
+  },
+  {
+    "prefix": "asset-27.b64.",
+    "out": "public/fonts/plus-jakarta-sans-latin-500-normal.woff2",
+    "sha256": "bad081c8dbc15aed6c5e4cde5461914f7b3bdc295b7a7aed177e4beddb79bffa"
+  },
+  {
+    "prefix": "asset-28.b64.",
+    "out": "public/fonts/plus-jakarta-sans-latin-600-normal.woff2",
+    "sha256": "8872bb5c9111df9bd3162c2394aee6354d782b13408a4dd5bbf65c48207206e6"
+  },
+  {
+    "prefix": "asset-29.b64.",
+    "out": "public/fonts/plus-jakarta-sans-latin-700-normal.woff2",
+    "sha256": "2050755bf475817c96ac7d914c7f07cc3c2d11ff4b3fb4747b8d41de584aad17"
+  },
+  {
+    "prefix": "asset-30.b64.",
+    "out": "public/fonts/plus-jakarta-sans-latin-800-normal.woff2",
+    "sha256": "5f301a8ef9c266c8b596e6793d3cc826daeff9849c5af035f5386439137955ad"
   }
 ]

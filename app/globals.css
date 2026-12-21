@@ -231,3 +231,51 @@ button:active{ transform:scale(.98); }
  .ag-splash-shine,.ag-splash-scan,.ag-splash-corner{display:none}
  .ag-splash-rule{animation:none;width:118px}
  .ag-splash{transition:opacity .3s ease}}
+
+/* ===== Agrotec v6 — Premium natural, cero genérico (2026-12-21) =====
+   Auditoría pantalla por pantalla: fuera fuente de sistema plana, tarjetas
+   beige idénticas, cristal genérico y dock plano. Materiales: papel de
+   parcela, tinta cacao, hoja lacada, hilo dorado y costura de saco. */
+body{ font-family:'Inter',system-ui,-apple-system,'SF Pro Text',sans-serif; }
+.font-display{ font-family:'Fraunces',Georgia,serif; font-optical-sizing:auto; letter-spacing:-.015em; }
+.ag-bg{ background:
+  radial-gradient(900px 520px at 10% -8%,rgba(46,125,79,.16),transparent 60%),
+  radial-gradient(760px 480px at 98% 2%,rgba(201,138,45,.14),transparent 55%),
+  linear-gradient(180deg,#FBF7EC 0%,#F6F1E7 45%,#EFE6D2 100%); }
+.ag-topbar{ background:linear-gradient(160deg,rgba(255,252,245,.94),rgba(246,241,231,.82));
+  border:1px solid rgba(138,75,31,.18); box-shadow:0 22px 48px -24px rgba(36,26,18,.45),inset 0 1px 0 #fff; }
+.ag-bg section[class*="rounded-"],.ag-bg article[class*="rounded-"]{
+  background:linear-gradient(165deg,#FFFDF7 0%,#FFFCF5 55%,#F7EFDD 100%)!important;
+  border:1px solid rgba(138,75,31,.16)!important;
+  box-shadow:0 24px 48px -28px rgba(36,26,18,.45),inset 0 1px 0 #fff!important; }
+.ag-bg figure{ box-shadow:0 30px 60px -30px rgba(20,61,39,.65),inset 0 0 0 1px rgba(255,252,245,.35); }
+.ag-bg figure img{ filter:saturate(1.08) contrast(1.04); }
+.ag-bg button[class*="bg-[#1E5B3A]"],.ag-bg button[class*="bg-[#0B3D24]"],.ag-bg a[class*="bg-[#1E5B3A]"]{
+  background:linear-gradient(160deg,#2E7D4F,#143D27 72%)!important; color:#FFFCF5!important;
+  box-shadow:0 18px 36px -16px rgba(20,61,39,.8),inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(233,196,106,.35)!important; }
+.ag-bg input,.ag-bg select,.ag-bg textarea{ background:linear-gradient(180deg,#FFFDF7,#F9F2E2)!important;
+  border:1px solid rgba(138,75,31,.22)!important; box-shadow:inset 0 2px 6px rgba(36,26,18,.06)!important; }
+.ag-bg input:focus,.ag-bg select:focus,.ag-bg textarea:focus{ outline:2px solid rgba(46,125,79,.55); outline-offset:1px; }
+.ag-dock{ background:linear-gradient(165deg,rgba(255,252,245,.94),rgba(246,241,231,.86));
+  border:1px solid rgba(138,75,31,.2); box-shadow:0 26px 52px -22px rgba(36,26,18,.55),inset 0 1px 0 #fff; }
+.ag-dock button{ transition:transform .25s cubic-bezier(.22,1.4,.36,1),color .2s; }
+.ag-dock button[aria-current="page"]{ transform:translateY(-2px); }
+.ag-dock button[aria-current="page"] svg{ filter:drop-shadow(0 4px 8px rgba(30,91,58,.35)); }
+.ag-bg h2,.ag-bg h3{ text-wrap:balance; }
+.ag-bg ::-webkit-scrollbar{ height:6px; width:6px } .ag-bg ::-webkit-scrollbar-thumb{ background:rgba(138,75,31,.35); border-radius:6px }
+@media (prefers-reduced-motion:reduce){ .ag-dock button{transition:none} .ag-dock button[aria-current="page"]{transform:none} }
+
+/* ===== Agrotec v7 — Tipografía editorial + marcos alta calidad ===== */
+@font-face{font-family:'Plus Jakarta Sans';src:url('/fonts/plus-jakarta-sans-latin-500-normal.woff2') format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:'Plus Jakarta Sans';src:url('/fonts/plus-jakarta-sans-latin-600-normal.woff2') format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:'Plus Jakarta Sans';src:url('/fonts/plus-jakarta-sans-latin-700-normal.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Plus Jakarta Sans';src:url('/fonts/plus-jakarta-sans-latin-800-normal.woff2') format('woff2');font-weight:800;font-display:swap}
+body{font-family:'Plus Jakarta Sans','Inter',system-ui,sans-serif;font-size:16px;line-height:1.55;letter-spacing:-.012em;font-feature-settings:"kern","liga","calt","ss01";font-kerning:normal}
+.font-display,h1,h2{font-family:'Fraunces',Georgia,serif;font-optical-sizing:auto;font-variation-settings:"opsz" 72,"SOFT" 35,"WONK" 1;letter-spacing:-.028em;line-height:1.02;text-wrap:balance}
+h3,h4{font-family:'Plus Jakarta Sans','Inter',sans-serif;letter-spacing:-.022em;line-height:1.18;text-wrap:balance}
+p,li{line-height:1.62;text-wrap:pretty}
+button,a,input,select,textarea{font-family:'Plus Jakarta Sans','Inter',sans-serif;letter-spacing:-.01em}
+.ag-bg section[class*="rounded-"],.ag-bg article[class*="rounded-"],.ios-card,.glass-panel{position:relative;border:1px solid rgba(138,75,31,.24)!important;outline:1px solid rgba(255,252,245,.72);outline-offset:-5px;box-shadow:0 28px 56px -30px rgba(36,26,18,.52),inset 0 1px 0 #fff,inset 0 -1px 0 rgba(201,138,45,.18)!important}
+.ag-bg figure{border:1px solid rgba(138,75,31,.28);outline:1px solid rgba(255,252,245,.55);outline-offset:-7px;box-shadow:0 36px 72px -34px rgba(20,61,39,.72),inset 0 0 0 1px rgba(233,196,106,.28)}
+.ag-topbar,.ag-dock{border:1px solid rgba(138,75,31,.26);outline:1px solid rgba(255,255,255,.65);outline-offset:-4px}
+.ag-bg input,.ag-bg select,.ag-bg textarea{border:1px solid rgba(138,75,31,.3)!important;box-shadow:inset 0 2px 8px rgba(36,26,18,.07),inset 0 0 0 1px rgba(255,255,255,.7)!important}
