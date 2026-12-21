@@ -140,12 +140,11 @@ function CacaoPod({ className = '' }: { className?: string }) {
 
 function PilotSeal() {
   return (
-    <span className="ag-seal" role="note" aria-label="Agrotec PRO para Guinea Ecuatorial, escaneo libre" title="Agrotec PRO, escaneo libre">
+    <span className="ag-seal" role="note" aria-label="Agrotec PRO" title="Agrotec PRO">
       <span className="ag-seal-flag" aria-hidden="true"><i/><i/><i/></span>
       <CacaoPod className="ag-seal-pod" />
       <span className="ag-seal-text">
-        <small>PRO · Guinea Ecuatorial</small>
-        <strong>Escaneo libre</strong>
+        <strong className="ag-pro-word" aria-hidden="true"><span>P</span><span>R</span><span>O</span></strong>
       </span>
       <span className="ag-seal-stars" aria-hidden="true">★★★★★★</span>
     </span>
@@ -200,7 +199,7 @@ export default function AgrotecPwaApp() {
   const [chatBusy, setChatBusy] = useState(false);
   const notify = (m:string) => { setToast(m); setTimeout(()=>setToast(''), 5200); };
   const [isSubscribed, setIsSubscribed] = useState(false);
-  const [quotaRemaining, setQuotaRemaining] = useState<number | string>('PRO · libre');
+  const [quotaRemaining, setQuotaRemaining] = useState<number | string>('PRO');
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [isScanning, setIsScanning] = useState(false);
@@ -382,7 +381,7 @@ export default function AgrotecPwaApp() {
       const data = await res.json();
       if (res.ok) {
         setDiagnosticResult(data.data); playSound('success');
-        setQuotaRemaining('PRO · libre');
+        setQuotaRemaining('PRO');
         if (!demo) {
           const d = data.data; const now = Date.now();
           const entry = { id: data.diagnosis_id || String(now), date: new Date(now).toISOString(),
@@ -1364,7 +1363,7 @@ export default function AgrotecPwaApp() {
             <div className="flex flex-col gap-3">
               <div className="px-1 pt-1">
                 <h2 className="text-[28px] leading-tight font-bold tracking-tight">Tu parcela, hoy</h2>
-                <p className="text-sm text-[#6F6257] mt-0.5">{province} · escaneo libre PRO, sin tarjeta.</p>
+                <p className="text-sm text-[#6F6257] mt-0.5">{province} · PRO</p>
               </div>
               {!lowData && <figure className="relative rounded-[28px] overflow-hidden shadow-xl">
                 <img src="/v4/parcela-lluvia.jpg" alt="Parcela tras la lluvia" className="w-full h-44 object-cover" />
@@ -1524,7 +1523,7 @@ export default function AgrotecPwaApp() {
                       ? 'bg-[#E2F1DC] text-[#0B6B34] border-[#00732F]/35' 
                       : 'bg-[#FBF0DC] text-[#9A5B12] border-[#B46A28]/35'
                   }`}>
-                    Escaneo libre · PRO GE
+                    PRO
                   </span>
                   <button
                     onClick={() => setShowRedeemModal(true)}

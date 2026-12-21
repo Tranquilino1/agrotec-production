@@ -268,7 +268,7 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
       success: true,
       data: diagnosticResult,
       diagnosis_id: diagnosisId,
-      quota_remaining: 'PRO · libre',
+      quota_remaining: 'PRO',
       diagnosis_mode: usedLocalModel ? 'local_model' : 'api_cascade',
       ai_provider: aiProvider,
       ai_model: aiModel
