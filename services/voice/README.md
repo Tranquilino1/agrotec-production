@@ -41,20 +41,44 @@ VOICE_TOKEN=<secreto> EDGE_TTS_ENABLED=1 ./venv/bin/python server.py
 ```
 
 En Vercel (Agrotec): `VOICE_SERVER_URL=https://<vm>/` y el mismo
-`VOICE_TOKEN` como secretos. Sin esas variables la app usa la voz del
-navegador y nada se rompe. No alojar Kokoro en Vercel serverless: modelo de
-89 MB int8 y arranque frío lo hacen lento.
+`VOICE_TOKEN` como secretos. Sin esas variables nada se rompe: Kokoro/Piper
+responden 503 y el cliente usa la voz del navegador, y **Álvaro funciona
+directo desde la función Vercel** (`msedge-tts`, coste cero, sin tarjeta;
+solo si el usuario lo elige en el selector, con aviso de que el texto va a
+Microsoft; `EDGE_TTS_ENABLED=0` en Vercel lo apaga). No alojar Kokoro en
+Vercel serverless: modelo de 89 MB int8 y arranque frío lo hacen lento.
 
-## Latencia medida (VM 1,5 CPU compartidas, 2026-12-21)
+También hay `Dockerfile` listo (modelos dentro de la imagen, usuario no
+root, healthcheck): `docker build -t agrotec-voice services/voice` y
+`docker run -p 8790:8790 -e VOICE_TOKEN=<secreto> -e EDGE_TTS_ENABLED=1 agrotec-voice`.
+Sin Docker en esta VM: imagen no construida aquí, URLs de modelos sí
+verificadas (200).
 
-- Kokoro int8: carga 1,2 s; síntesis ≈0,8× tiempo real (frase de 6 s en
-  ~5 s en frío compartido; residente y por frases, la primera frase corta
-  llega en 1–3 s; con caché, instantánea).
-- Edge Álvaro: ~2,6 s con red para el texto completo de prueba.
-- Piper: 3,7–4,9 s carga+síntesis en frío; residente <1–2 s/frase.
+## Latencia medida (VM 1,5 CPU compartidas, 2026-12-21, endpoint real)
 
-En una VM dedicada (Oracle Always Free ARM) Kokoro rinde mejor que en esta
-máquina compartida. Aun así el diseño asume frases cortas + caché.
+Frase de prueba 72 caracteres:
+
+- Kokoro int8: 5,9 s en frío (carga incluida, audio 4,2 s), 4,4 s caliente
+  (audio 3,6 s), frase corta de 19 c ≈2,2 s, **caché 0,07 s**. En esta CPU
+  compartida sintetiza algo más lento que tiempo real: frases cortas +
+  precarga de la siguiente + caché lo hacen usable; en VM dedicada irá mejor.
+- Edge Álvaro: 2,8 s vía servidor Python, 2,0 s directo desde Next/Vercel
+  (audio 5,9 s, 35 KB MP3); caché instantánea en el servidor Python.
+- Piper: 1,9 s (audio 4,4 s), el más rápido en local.
+- Fallback probado: Kokoro roto + Edge apagado → Piper (200); Álvaro pedido
+  con Edge apagado → Kokoro (200); todo roto → 503 `fallback: browser`;
+  sin token → 401.
+
+## Bloqueo honesto: Kokoro público coste cero sin tarjeta
+
+Hoy no hay VM propia donde alojarlo de forma duradera: Oracle Always Free
+pide tarjeta de verificación, Fly/Railway piden tarjeta, y Render/Hugging
+Face Spaces exigen crear cuenta (sin credenciales disponibles aquí). Esta
+VM de Muse no tiene entrada pública permanente. Por eso Kokoro queda
+**listo para desplegar** (servicio + Dockerfile + proxy en `/api/tts`) y
+Álvaro ya suena en Vercel; en cuanto exista una VM/host, basta poner
+`VOICE_SERVER_URL` + `VOICE_TOKEN` en Vercel y Kokoro pasa a principal sin
+tocar código.
 
 ## Licencias
 

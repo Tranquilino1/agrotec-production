@@ -6,7 +6,8 @@ const nextConfig = {
     outputFileTracingIncludes: {
       '/api/diagnose': ['./models/agrotec-local.onnx'],
     },
-    serverComponentsExternalPackages: ['onnxruntime-node', 'sharp'],
+    // msedge-tts/ws: sin externalizar, webpack rompe ws (t.mask is not a function).
+    serverComponentsExternalPackages: ['onnxruntime-node', 'sharp', 'msedge-tts', 'ws'],
   },
   images: {
     domains: ['localhost', 'supabase.co'],

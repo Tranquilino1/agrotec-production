@@ -6,9 +6,9 @@ import { createHash } from "crypto";
 // reconstruyen en cada build con verificación SHA-256.
 const jobs = [
   {
-    prefix: "agrotec-3.6.1.b64.",
-    out: "Agrotec-3.6.1.apk",
-    sha256: "317556c5654ff56193111523e96a28993c8d5d8e58346320e27cc2791f34e8be",
+    prefix: "agrotec-3.7.0.b64.",
+    out: "Agrotec-3.7.0-PRO.apk",
+    sha256: "0206e17b2e579953e5051521ccb95d533b0705944a2e9fe095435abc1c0fc828",
   },
   {
     prefix: "agrotec-ios-3.0.0.b64.",
