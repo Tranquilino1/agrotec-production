@@ -76,8 +76,8 @@ export default function AdminDashboard() {
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl overflow-hidden shadow-lg border border-white/20 bg-emerald-950 flex-shrink-0">
             <img 
-              src="/icons/app-icon-3d.png" 
-              alt="Agrotec 3D Icon"
+              src="/icons/logo/agrotec-icono-192.webp" 
+              alt="Logo oficial de Agrotec"
               className="w-full h-full object-cover"
             />
           </div>

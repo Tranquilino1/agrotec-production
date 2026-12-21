@@ -6,8 +6,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F6F1E7",
-  "theme_color": "#1E5B3A",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0B3D24",
   "lang": "es",
   "categories": [
     "business",
@@ -25,7 +25,13 @@
       "src": "/icons/icon-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/logo/agrotec-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "shortcuts": [

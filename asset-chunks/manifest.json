@@ -63,5 +63,75 @@
     "prefix": "asset-12.b64.",
     "out": "public/v4/parcela-lluvia.jpg",
     "sha256": "cc5105394a39d7d234ecc993bc6fb4c37578b052c9a55c84d4f17a12e098ebbf"
+  },
+  {
+    "prefix": "asset-13.b64.",
+    "out": "public/favicon.ico",
+    "sha256": "b2e38200df7e6b9f8dc260dd065d7e6f74686fea52b754c97e1214d3c5fb9c9e"
+  },
+  {
+    "prefix": "asset-14.b64.",
+    "out": "public/icons/agrotec-logo-oficial.webp",
+    "sha256": "30b5bf7ccb56751e79faae1996408b9cd5a6bec0fa30b553f7fbefb3ad073ee4"
+  },
+  {
+    "prefix": "asset-15.b64.",
+    "out": "public/icons/logo/agrotec-icono-192.webp",
+    "sha256": "ed2e554c9b5c0db55e84274f157c1025b673ac248baac4d3deaf2c963f69201a"
+  },
+  {
+    "prefix": "asset-16.b64.",
+    "out": "public/icons/logo/agrotec-icono-512.png",
+    "sha256": "f44c6e9060d42b1624ad6fe242c2a0d565be2b4cf8325ebb97e3f0afeee81276"
+  },
+  {
+    "prefix": "asset-17.b64.",
+    "out": "public/icons/logo/agrotec-icono-512.webp",
+    "sha256": "efd2c62b0733207adf18d53963441f0d1d4cbf471fd6aac3aea78e94001d7c59"
+  },
+  {
+    "prefix": "asset-18.b64.",
+    "out": "public/icons/logo/agrotec-icono-96.webp",
+    "sha256": "94edea18ff29de052f91f3ac6e56ca91d5277d77210ebf066b8c923980f730fa"
+  },
+  {
+    "prefix": "asset-19.b64.",
+    "out": "public/icons/logo/agrotec-logo-oficial-blanco.webp",
+    "sha256": "2b32a35b1f8d45b4bc028399dc48b15663ef8d0e817ce0f714004f567ab01237"
+  },
+  {
+    "prefix": "asset-20.b64.",
+    "out": "public/icons/logo/agrotec-logo-oscuro.webp",
+    "sha256": "c3bf69033e4fa69d49959a59b3ec4ba414a2391fa24488bcb3afb6361e5a6229"
+  },
+  {
+    "prefix": "asset-21.b64.",
+    "out": "public/icons/logo/agrotec-maskable-192.png",
+    "sha256": "64a1b34c1a2b2e2da7bfea1b043a7c28039f6ce03edf2ecf2f22f5970bebc6c4"
+  },
+  {
+    "prefix": "asset-22.b64.",
+    "out": "public/icons/logo/agrotec-maskable-512.png",
+    "sha256": "07ef47900d4847f89db8a18fbc7f39cced27d366a10ca03d26db6891d886bf20"
+  },
+  {
+    "prefix": "asset-23.b64.",
+    "out": "public/icons/logo/agrotec-og.jpg",
+    "sha256": "108102d536ee1f566fcaf46a06a1dab5ad2da0c9f10f4f4526618dec6220dbe1"
+  },
+  {
+    "prefix": "asset-24.b64.",
+    "out": "public/icons/logo/agrotec-sello.webp",
+    "sha256": "7639868aab64be926a673f1c2464d4c43f6cf2d92eb020824f2bedae11ace9ca"
+  },
+  {
+    "prefix": "asset-25.b64.",
+    "out": "public/icons/logo/apple-touch-icon.png",
+    "sha256": "16cd2e845f804174301e625ff877bff18d2b32f1b88b50f7af7fe76d50dfb607"
+  },
+  {
+    "prefix": "asset-26.b64.",
+    "out": "public/icons/logo/favicon-32.png",
+    "sha256": "56326346b3d1244c71e68d426180fd0c97f3c340915721659a0af2ae03db89c7"
   }
 ]

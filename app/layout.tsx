@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import Splash from './splash';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -13,9 +14,10 @@ export const metadata: Metadata = {
     statusBarStyle: 'default',
     title: 'Agrotec'
   },
+  openGraph: { title: 'Agrotec PRO', description: 'IA agrícola para Guinea Ecuatorial', images: [{ url: '/icons/logo/agrotec-og.jpg', width: 1200, height: 630, alt: 'Logo oficial de Agrotec' }] },
   icons: {
-    icon: '/icons/app-icon-3d.png',
-    apple: '/icons/app-icon-3d.png'
+    icon: [{ url: '/favicon.ico', sizes: '16x16 32x32 48x48' }, { url: '/icons/logo/favicon-32.png', sizes: '32x32', type: 'image/png' }],
+    apple: '/icons/logo/apple-touch-icon.png'
   }
 };
 
@@ -91,6 +93,7 @@ export default function RootLayout({
         />
       </head>
       <body className="bg-[#F6F1E7] antialiased">
+        <Splash />
         {children}
       </body>
     </html>

@@ -33,6 +33,7 @@ const ORGAN_ICONS: Record<string, any> = { fruit: Apple, leaf: Leaf, stem: TreeD
 import LiveVoice from './live-voice';
 import VoiceTts from './voice-tts';
 import AuthPanel from './auth-panel';
+import SoundSettings, { playSound } from './sound-system';
 
 // Cultivos prioritarios en Guinea Ecuatorial
 const CROP_CATEGORIES = [
@@ -367,7 +368,7 @@ export default function AgrotecPwaApp() {
         return false;
       }
     }
-    setIsScanning(true);
+    setIsScanning(true); playSound('scan');
     try {
       const formData = new FormData();
       formData.append('image', file);
@@ -380,7 +381,7 @@ export default function AgrotecPwaApp() {
       const res = await fetch('/api/diagnose', { method: 'POST', body: formData });
       const data = await res.json();
       if (res.ok) {
-        setDiagnosticResult(data.data);
+        setDiagnosticResult(data.data); playSound('success');
         setQuotaRemaining('PRO · libre');
         if (!demo) {
           const d = data.data; const now = Date.now();
@@ -392,7 +393,7 @@ export default function AgrotecPwaApp() {
         }
         return true;
       }
-      notify(data.error || 'Error al analizar la planta');
+      playSound('error'); notify(data.error || 'Error al analizar la planta');
       return false;
     } catch (err) {
       if (!demo && imagePreview && !queuedItem) {
@@ -535,8 +536,8 @@ export default function AgrotecPwaApp() {
           <div className="flex items-center gap-2.5">
             <div className="relative w-9 h-9 rounded-xl overflow-hidden shadow border border-[#0B3D24]/12 bg-[#0B3D24] flex-shrink-0">
               <img 
-                src="/icons/app-icon-3d.png" 
-                alt="Agrotec 3D Icon"
+                src="/icons/logo/agrotec-icono-192.webp" 
+                alt="Logo oficial de Agrotec"
                 className="w-full h-full object-cover"
               />
             </div>
@@ -1443,6 +1444,7 @@ export default function AgrotecPwaApp() {
                     <input value={phoneNumber} onChange={e=>{setPhoneNumber(e.target.value); localStorage.setItem('agrotec-phone',e.target.value);}} inputMode="tel" placeholder="+240 …" className="mt-1 w-full min-h-[48px] rounded-2xl border border-[#E4D9C8] bg-[#F6F1E7] px-3.5 font-semibold"/></label>
                   <div><span className="font-semibold text-[13px]">Tamaño de mi mochila</span>
                     <div className="flex gap-1.5 mt-1.5">{[15,16,20].map(v=>(<button key={v} type="button" onClick={()=>{setBackpackSize(v); localStorage.setItem('agrotec-backpack',String(v));}} className={`flex-1 min-h-[48px] rounded-2xl font-bold ${backpackSize===v?'bg-[#1E5B3A] text-white':'bg-[#F6F1E7] text-[#6F6257]'}`}>{v} L</button>))}</div></div>
+                  <SoundSettings />
                   <label className="flex items-center justify-between gap-3 min-h-[48px] cursor-pointer"><span className="font-semibold text-[13px]">Modo datos bajos (sin fotos decorativas)</span>
                     <input type="checkbox" checked={lowData} className="w-6 h-6 accent-[#1E5B3A]" onChange={e=>{setLowData(e.target.checked); localStorage.setItem('agrotec-lowdata',e.target.checked?'1':'0');}}/></label>
                   <div className="flex gap-2 flex-wrap">
@@ -1705,7 +1707,7 @@ export default function AgrotecPwaApp() {
       <footer className="w-full max-w-7xl px-4 sm:px-6 lg:px-8 mt-14 pb-32 lg:pb-14">
         <div className="border-t border-[#0B3D24]/12 pt-8 flex flex-col md:flex-row md:items-center gap-6 justify-between">
           <div className="flex items-center gap-3">
-            <img src="/icons/app-icon-3d.png" alt="Agrotec" className="w-11 h-11 rounded-2xl object-cover shadow" />
+            <img src="/icons/logo/agrotec-icono-192.webp" alt="Logo oficial de Agrotec" className="w-11 h-11 rounded-2xl object-cover shadow" />
             <div>
               <p className="font-display font-semibold text-xl leading-none">Agrotec</p>
               <p className="text-xs text-[#68796D] mt-1">Clínica IA &amp; fitosanidad · Guinea Ecuatorial</p>
@@ -1736,25 +1738,25 @@ export default function AgrotecPwaApp() {
       {/* ============================================================== */}
       {true && (
         <nav aria-label="Herramientas Agrotec" className="ag-dock lg:hidden fixed bottom-3 left-3 right-3 z-40 rounded-[26px] px-1.5 py-1.5 flex items-stretch max-w-xl mx-auto" style={{paddingBottom:'max(6px, env(safe-area-inset-bottom))'}}>
-          <button type="button" onClick={() => setMobileTab('inicio')} aria-current={mobileTab === 'inicio' ? 'page' : undefined}
+          <button type="button" onClick={() => { playSound('click'); setMobileTab('inicio'); }} aria-current={mobileTab === 'inicio' ? 'page' : undefined}
             className="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 min-h-[56px] rounded-[20px] transition-colors"
             style={{ background: mobileTab === 'inicio' ? '#DDEBDD' : 'transparent', color: mobileTab === 'inicio' ? '#1E5B3A' : '#6F6257' }}>
             <Home className="w-[25px] h-[25px]" />
             <span className="text-[11px] font-semibold whitespace-nowrap leading-none">Inicio</span>
           </button>
-          <button type="button" onClick={() => setMobileTab('scan')} aria-current={mobileTab === 'scan' ? 'page' : undefined}
+          <button type="button" onClick={() => { playSound('scan'); setMobileTab('scan'); }} aria-current={mobileTab === 'scan' ? 'page' : undefined}
             className="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 min-h-[56px] rounded-[20px] transition-colors"
             style={{ background: mobileTab === 'scan' ? '#DDEBDD' : 'transparent', color: mobileTab === 'scan' ? '#1E5B3A' : '#6F6257' }}>
             <ScanLine className="w-[25px] h-[25px]" />
             <span className="text-[11px] font-semibold whitespace-nowrap leading-none">Escanear</span>
           </button>
-          <button type="button" onClick={() => setMobileTab('cultivos')} aria-current={mobileTab === 'cultivos' ? 'page' : undefined}
+          <button type="button" onClick={() => { playSound('leaf'); setMobileTab('cultivos'); }} aria-current={mobileTab === 'cultivos' ? 'page' : undefined}
             className="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 min-h-[56px] rounded-[20px] transition-colors"
             style={{ background: mobileTab === 'cultivos' ? '#DDEBDD' : 'transparent', color: mobileTab === 'cultivos' ? '#1E5B3A' : '#6F6257' }}>
             <Leaf className="w-[25px] h-[25px]" />
             <span className="text-[11px] font-semibold whitespace-nowrap leading-none">Cultivos</span>
           </button>
-          <button type="button" onClick={() => setMobileTab('agronomo')} aria-current={mobileTab === 'agronomo' ? 'page' : undefined}
+          <button type="button" onClick={() => { playSound('notify'); setMobileTab('agronomo'); }} aria-current={mobileTab === 'agronomo' ? 'page' : undefined}
             className="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 min-h-[56px] rounded-[20px] transition-colors"
             style={{ background: mobileTab === 'agronomo' ? '#DDEBDD' : 'transparent', color: mobileTab === 'agronomo' ? '#1E5B3A' : '#6F6257' }}>
             <MessageSquareText className="w-[25px] h-[25px]" />
@@ -1778,8 +1780,8 @@ export default function AgrotecPwaApp() {
 
             <div className="w-12 h-12 rounded-2xl overflow-hidden shadow-lg border border-[#0B3D24]/12 bg-[#0B3D24]">
               <img 
-                src="/icons/app-icon-3d.png" 
-                alt="Agrotec App Icon"
+                src="/icons/logo/agrotec-icono-192.webp" 
+                alt="Logo oficial de Agrotec"
                 className="w-full h-full object-cover"
               />
             </div>

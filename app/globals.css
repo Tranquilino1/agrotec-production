@@ -187,3 +187,47 @@ button:active{ transform:scale(.98); }
   .ag-seal{ transform:rotate(-1.1deg); }
 }
 @media (prefers-reduced-data:reduce){ .ag-pollen,.ag-contours{ display:none; } }
+
+/* ===== Splash Agrotec PRO — mazorca 3D + hojas + escaneo + letras (2026-12-21) ===== */
+.ag-splash{position:fixed;inset:0;z-index:9999;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;transition:opacity .45s ease,transform .45s cubic-bezier(.22,1,.36,1)}
+.ag-splash-leave{opacity:0;transform:scale(1.04);pointer-events:none}
+.ag-splash-stage{position:relative;display:flex;flex-direction:column;align-items:center;padding:24px;perspective:1100px}
+.ag-splash-logo-wrap{position:relative;width:min(62vw,300px);aspect-ratio:1;transform-style:preserve-3d;animation:agSplashLogo 1.15s cubic-bezier(.2,1.35,.3,1) both}
+.ag-splash-logo{width:100%;height:100%;display:block;border-radius:24%;object-fit:cover}
+@keyframes agSplashLogo{
+ 0%{opacity:0;transform:translateY(56px) rotateX(38deg) rotateY(-22deg) scale(.72)}
+ 55%{opacity:1;transform:translateY(-8px) rotateX(-6deg) rotateY(7deg) scale(1.03)}
+ 78%{transform:translateY(3px) rotateX(2deg) rotateY(-2deg) scale(.995)}
+ 100%{opacity:1;transform:none}}
+.ag-splash-shadow{width:min(46vw,220px);height:20px;margin-top:6px;border-radius:50%;background:radial-gradient(50% 50% at 50% 50%,rgba(11,61,36,.32),transparent 70%);animation:agSplashShadow 1.15s cubic-bezier(.2,1.35,.3,1) both}
+@keyframes agSplashShadow{0%{opacity:0;transform:scaleX(.45)}55%{opacity:.55;transform:scaleX(.82)}100%{opacity:1;transform:scaleX(1)}}
+.ag-splash-shine{position:absolute;inset:0;border-radius:24%;overflow:hidden;pointer-events:none;background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.5) 47%,rgba(255,244,214,.28) 53%,transparent 68%);transform:translateX(-130%);animation:agSplashShine 1s ease .85s both}
+@keyframes agSplashShine{to{transform:translateX(130%)}}
+.ag-splash-scan{position:absolute;left:7%;right:7%;height:3px;border-radius:3px;top:8%;opacity:0;background:linear-gradient(90deg,transparent,#2EE06F,#D9FFE4,#2EE06F,transparent);box-shadow:0 0 20px 5px rgba(46,224,111,.55);animation:agSplashScan 1.15s ease-in-out 1.05s both}
+@keyframes agSplashScan{0%{top:8%;opacity:0}14%{opacity:1}86%{opacity:1}100%{top:90%;opacity:0}}
+.ag-splash-corner{position:absolute;width:30px;height:30px;border:3px solid #2E7D4F;opacity:0;animation:agSplashCorner .5s cubic-bezier(.2,1.4,.3,1) 1s both}
+.ag-splash-corner.tl{top:-12px;left:-12px;border-right:0;border-bottom:0;border-top-left-radius:14px}
+.ag-splash-corner.tr{top:-12px;right:-12px;border-left:0;border-bottom:0;border-top-right-radius:14px}
+.ag-splash-corner.bl{bottom:-12px;left:-12px;border-right:0;border-top:0;border-bottom-left-radius:14px}
+.ag-splash-corner.br{bottom:-12px;right:-12px;border-left:0;border-top:0;border-bottom-right-radius:14px}
+@keyframes agSplashCorner{from{opacity:0;transform:scale(1.5)}to{opacity:1;transform:scale(1)}}
+.ag-splash-leaf{position:absolute;width:min(52vw,320px);height:auto;pointer-events:none}
+.ag-splash-leaf-l{top:-70px;left:-80px;transform-origin:0 100%;animation:agSplashLeafL 1.5s cubic-bezier(.22,1,.36,1) both}
+.ag-splash-leaf-r{bottom:-70px;right:-80px;transform-origin:100% 0;animation:agSplashLeafR 1.5s cubic-bezier(.22,1,.36,1) .12s both}
+@keyframes agSplashLeafL{from{opacity:0;transform:translate(-46px,-46px) rotate(-14deg)}to{opacity:1;transform:none}}
+@keyframes agSplashLeafR{from{opacity:0;transform:translate(46px,46px) rotate(14deg)}to{opacity:1;transform:none}}
+.ag-splash-word{margin:26px 0 0;display:flex;font-family:'Inter',system-ui,sans-serif;font-size:clamp(26px,7vw,38px);font-weight:800;letter-spacing:.34em;text-indent:.34em;color:#0B3D24;line-height:1}
+.ag-splash-letter{display:inline-block;opacity:0;animation:agSplashLetter .65s cubic-bezier(.2,1.45,.3,1) both}
+@keyframes agSplashLetter{
+ 0%{opacity:0;transform:translateY(30px) rotateX(70deg) scale(.6);filter:blur(5px)}
+ 60%{opacity:1;filter:blur(0)}
+ 100%{opacity:1;transform:none;filter:none}}
+.ag-splash-rule{margin-top:16px;height:3px;width:0;border-radius:3px;background:linear-gradient(90deg,#C98A2D,#E8BC6B,#C98A2D);animation:agSplashRule .7s cubic-bezier(.22,1,.36,1) 1.72s both}
+@keyframes agSplashRule{to{width:118px}}
+.ag-splash-tag{margin:14px 0 0;font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#6F6257;opacity:0;animation:agSplashTag .6s ease 1.9s both}
+@keyframes agSplashTag{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+ .ag-splash-logo-wrap,.ag-splash-shadow,.ag-splash-letter,.ag-splash-tag,.ag-splash-leaf{animation:none!important;opacity:1!important;transform:none!important;filter:none!important}
+ .ag-splash-shine,.ag-splash-scan,.ag-splash-corner{display:none}
+ .ag-splash-rule{animation:none;width:118px}
+ .ag-splash{transition:opacity .3s ease}}
