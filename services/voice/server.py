@@ -51,7 +51,10 @@ def get_kokoro():
 
 def get_piper():
     if "piper" not in _engines:
-        from piper.voice import PiperVoice
+        try:
+            from piper_tts import PiperVoice  # piper-tts >= 1.3
+        except ImportError:
+            from piper.voice import PiperVoice
         _engines["piper"] = PiperVoice.load(PIPER_VOICE)
     return _engines["piper"]
 

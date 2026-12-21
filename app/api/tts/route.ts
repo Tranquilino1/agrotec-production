@@ -2,17 +2,54 @@ import { NextRequest, NextResponse } from 'next/server';
 
 // Voz Agrónomo: Kokoro (servidor propio) principal, Edge Álvaro alternativo,
 // Piper respaldo — la cadena vive en services/voice/server.py.
-// Sin VOICE_SERVER_URL se responde 503 y el cliente usa la voz del navegador.
+// Sin VOICE_SERVER_URL (aún sin VM propia coste cero):
+//   - voice=alvaro  → Álvaro directo desde esta función Vercel (coste cero,
+//     sin tarjeta). Solo cuando el usuario lo elige en el selector: el texto
+//     se envía a Microsoft y la UI lo avisa. EDGE_TTS_ENABLED=0 lo apaga.
+//   - kokoro/piper  → 503 y el cliente usa la voz del navegador. Kokoro
+//     nunca cae en silencio a Microsoft.
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 const VOICES = new Set(['kokoro', 'alvaro', 'piper']);
 
+// Límite simple por IP (instancia serverless): frena abuso del endpoint
+// público; el límite serio vive en services/voice/server.py.
+const hits = new Map<string, number[]>();
+function rateLimited(ip: string): boolean {
+  const now = Date.now();
+  const recent = (hits.get(ip) || []).filter((t) => now - t < 60_000);
+  recent.push(now);
+  hits.set(ip, recent);
+  return recent.length > 30;
+}
+
+async function synthAlvaro(text: string, rate: number): Promise<Buffer> {
+  const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
+  const tts = new MsEdgeTTS();
+  await tts.setMetadata(
+    process.env.EDGE_VOICE || 'es-ES-AlvaroNeural',
+    OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3,
+  );
+  const pct = Math.round((rate - 1) * 100);
+  const { audioStream } = tts.toStream(text, {
+    rate: `${pct >= 0 ? '+' : ''}${pct}%`,
+  });
+  const chunks: Buffer[] = [];
+  const collect = (async () => {
+    for await (const chunk of audioStream) chunks.push(chunk as Buffer);
+  })();
+  await Promise.race([
+    collect,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 30_000)),
+  ]);
+  const audio = Buffer.concat(chunks);
+  if (!audio.length) throw new Error('audio vacío');
+  return audio;
+}
+
 export async function POST(req: NextRequest) {
-  const base = process.env.VOICE_SERVER_URL;
-  if (!base) {
-    return NextResponse.json({ error: 'voz no configurada', fallback: 'browser' }, { status: 503 });
-  }
   let body: { text?: unknown; voice?: unknown; rate?: unknown };
   try {
     body = await req.json();
@@ -24,28 +61,55 @@ export async function POST(req: NextRequest) {
   const rate = Math.min(1.3, Math.max(0.8, Number(body.rate) || 1));
   if (!text) return NextResponse.json({ error: 'texto vacío' }, { status: 400 });
 
-  try {
-    const upstream = await fetch(`${base.replace(/\/$/, '')}/tts`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(process.env.VOICE_TOKEN ? { Authorization: `Bearer ${process.env.VOICE_TOKEN}` } : {}),
-      },
-      body: JSON.stringify({ text, voice, rate }),
-      signal: AbortSignal.timeout(45000),
-    });
-    if (!upstream.ok || !upstream.body) {
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+  if (rateLimited(ip)) {
+    return NextResponse.json({ error: 'demasiadas peticiones', fallback: 'browser' }, { status: 429 });
+  }
+
+  const base = process.env.VOICE_SERVER_URL;
+  if (base) {
+    try {
+      const upstream = await fetch(`${base.replace(/\/$/, '')}/tts`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(process.env.VOICE_TOKEN ? { Authorization: `Bearer ${process.env.VOICE_TOKEN}` } : {}),
+        },
+        body: JSON.stringify({ text, voice, rate }),
+        signal: AbortSignal.timeout(45_000),
+      });
+      if (!upstream.ok || !upstream.body) {
+        return NextResponse.json({ error: 'voz no disponible', fallback: 'browser' }, { status: 503 });
+      }
+      return new NextResponse(upstream.body, {
+        headers: {
+          'Content-Type': upstream.headers.get('Content-Type') || 'audio/wav',
+          'X-Voice-Engine': upstream.headers.get('X-Voice-Engine') || voice,
+          'X-Cache': upstream.headers.get('X-Cache') || 'MISS',
+          'Cache-Control': 'private, max-age=86400',
+        },
+      });
+    } catch {
       return NextResponse.json({ error: 'voz no disponible', fallback: 'browser' }, { status: 503 });
     }
-    return new NextResponse(upstream.body, {
-      headers: {
-        'Content-Type': upstream.headers.get('Content-Type') || 'audio/wav',
-        'X-Voice-Engine': upstream.headers.get('X-Voice-Engine') || voice,
-        'X-Cache': upstream.headers.get('X-Cache') || 'MISS',
-        'Cache-Control': 'private, max-age=86400',
-      },
-    });
-  } catch {
-    return NextResponse.json({ error: 'voz no disponible', fallback: 'browser' }, { status: 503 });
   }
+
+  if (voice === 'alvaro' && process.env.EDGE_TTS_ENABLED !== '0') {
+    try {
+      const audio = await synthAlvaro(text, rate);
+      return new NextResponse(new Uint8Array(audio), {
+        headers: {
+          'Content-Type': 'audio/mpeg',
+          'X-Voice-Engine': 'alvaro',
+          'X-Cache': 'MISS',
+          'Cache-Control': 'private, max-age=86400',
+        },
+      });
+    } catch (e) {
+      console.error('[tts] alvaro falló:', e instanceof Error ? e.message : 'error');
+      return NextResponse.json({ error: 'voz no disponible', fallback: 'browser' }, { status: 503 });
+    }
+  }
+
+  return NextResponse.json({ error: 'voz no configurada', fallback: 'browser' }, { status: 503 });
 }
