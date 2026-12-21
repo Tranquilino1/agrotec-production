@@ -138,15 +138,33 @@ function CacaoPod({ className = '' }: { className?: string }) {
   );
 }
 
+/* Bandera real de Guinea Ecuatorial: SVG de Wikimedia Commons
+   «Flag of Equatorial Guinea.svg», CC0 1.0, sin redibujar ni inventar.
+   Franjas horizontales verde/blanca/roja, triángulo azul al asta y escudo
+   con seis estrellas en la franja blanca. Proporción oficial 2:3. */
+function GuineaFlag({ className = '' }: { className?: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/flags/guinea-ecuatorial.svg"
+      alt="Bandera de Guinea Ecuatorial"
+      className={className}
+      width={54}
+      height={36}
+      loading="eager"
+      decoding="async"
+    />
+  );
+}
+
 function PilotSeal() {
   return (
-    <span className="ag-seal" role="note" aria-label="Agrotec PRO" title="Agrotec PRO">
-      <span className="ag-seal-flag" aria-hidden="true"><i/><i/><i/></span>
+    <span className="ag-seal" role="note" aria-label="Agrotec PRO, Guinea Ecuatorial" title="Agrotec PRO · Guinea Ecuatorial">
+      <GuineaFlag className="ag-seal-flag" />
       <CacaoPod className="ag-seal-pod" />
       <span className="ag-seal-text">
         <strong className="ag-pro-word" aria-hidden="true"><span>P</span><span>R</span><span>O</span></strong>
       </span>
-      <span className="ag-seal-stars" aria-hidden="true">★★★★★★</span>
     </span>
   );
 }
@@ -567,9 +585,7 @@ export default function AgrotecPwaApp() {
       <div className="w-full max-w-[1320px] px-4 sm:px-6 lg:px-8 grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_560px] gap-6 lg:gap-10 xl:gap-16 items-start">
         <section className={`min-w-0 pt-5 lg:pt-12 lg:sticky lg:top-24 ${mobileTab !== 'inicio' ? 'hidden lg:block' : ''}`}>
           <p className="ag-in flex items-center gap-2.5 text-[10px] sm:text-[11px] font-bold tracking-[0.18em] sm:tracking-[0.24em] uppercase text-[#0B6B34]">
-            <span className="flex shrink-0 overflow-hidden rounded-full border border-[#0B3D24]/15" aria-hidden="true">
-              <span className="w-2.5 h-2.5 bg-[#00732F]" /><span className="w-2.5 h-2.5 bg-white" /><span className="w-2.5 h-2.5 bg-[#E31B23]" />
-            </span>
+            <GuineaFlag className="ag-hero-flag" />
             Guinea Ecuatorial · Bioko — Río Muni
             <span className="hidden sm:block h-px flex-1 bg-[#0B3D24]/20" aria-hidden="true" />
             <span className="hidden sm:block ag-mono normal-case tracking-normal text-[#68796D]">Nº 01 / Fitosanidad</span>
