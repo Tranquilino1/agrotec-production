@@ -1,82 +1,40 @@
-const CACHE_NAME = 'agrotec-cache-v3.3.1';
-const OFFLINE_URL = '/offline.html';
-
-const STATIC_ASSETS = [
-  '/offline.html',
-  '/manifest.json',
-  '/favicon.svg',
-  '/icons/app-icon-3d.png',
-  '/icons/scanner-3d.png',
-  '/icons/shield-3d.png',
-  '/qr-apk.svg'
+/* Agrotec v4 natural — offline real: shell + guía + calculadora (van en '/'),
+   fotos v4 y descargas HTML. API nunca se cachea. */
+const CACHE_NAME = 'agrotec-cache-v4';
+const SHELL = [
+  '/', '/offline.html', '/descargar.html', '/ios.html', '/manifest.json',
+  '/favicon.svg', '/icons/app-icon-3d.png', '/qr-android.svg', '/qr-ios.svg',
+  '/sample-cacao.jpg', '/v4/manos-hoja.jpg', '/v4/cacao-bosque.jpg',
+  '/v4/parcela-lluvia.jpg', '/v4/hoja-macro.jpg',
 ];
-
-// 1. Instalación: forzar actualización inmediata
 self.addEventListener('install', (event) => {
-  console.log('[Agrotec PWA] Instalando Service Worker v3.3.1...');
   self.skipWaiting();
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS);
-    })
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) =>
+    Promise.allSettled(SHELL.map((u) => cache.add(u)))));
 });
-
-// 2. Activación: purgar inmediatamente cualquier caché antiguo
 self.addEventListener('activate', (event) => {
-  console.log('[Agrotec PWA] Activando Service Worker v3.3.1 y purgando cachés anteriores...');
-  event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            console.log('[Agrotec PWA] Purgando caché obsoleto:', key);
-            return caches.delete(key);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
-  );
+  event.waitUntil(caches.keys()
+    .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
 });
-
-// 3. Estrategia de Fetch: Network-First para HTML y chunks
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-
-  const url = new URL(event.request.url);
-
-  // APIs y _next chunks dinámicos: DIRECTO A LA RED SIEMPRE (cero caché obsoleto)
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_next/')) {
-    event.respondWith(fetch(event.request));
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
+  if (url.pathname.startsWith('/descargas/')) return;
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request)
+      .then((res) => { const clone = res.clone(); caches.open(CACHE_NAME).then((c) => c.put('/', clone)); return res; })
+      .catch(async () => (await caches.match('/')) || caches.match('/offline.html')));
     return;
   }
-
-  // Navegación (Páginas HTML): Network-First estricto con fallback a offline.html
-  if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          return response;
-        })
-        .catch(() => {
-          return caches.match(OFFLINE_URL);
-        })
-    );
-    return;
-  }
-
-  // Activos estáticos cacheados (imágenes, iconos): Stale-While-Revalidate
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networked = fetch(event.request).then((res) => {
-        if (res && res.status === 200) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return res;
-      }).catch(() => cached);
-
-      return cached || networked;
-    })
-  );
+  event.respondWith(caches.match(request).then((cached) => {
+    const networked = fetch(request).then((res) => {
+      if (res && res.status === 200) { const clone = res.clone(); caches.open(CACHE_NAME).then((c) => c.put(request, clone)); }
+      return res;
+    }).catch(() => cached);
+    return cached || networked;
+  }));
 });

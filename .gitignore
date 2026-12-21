@@ -14,3 +14,9 @@ yarn-error.log*
 
 *.tsbuildinfo
 models/
+
+# Voz Agrónomo: modelos y caché fuera del repo
+services/voice/cache/
+services/voice/models/
+services/voice/voices/
+services/voice/venv/

@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     // (android-<uuid>) in phone_number. A real phone is optional and
     // never required to scan; quota is enforced by IP + device below.
     const compactIdentity = rawIdentity.replace(/[\s()-]/g, '');
-    const isGuestId = /^(android|ios)-[A-Za-z0-9-]{8,64}$/.test(rawIdentity);
+    const isGuestId = /^(android|ios|web)-[A-Za-z0-9-]{8,64}$/.test(rawIdentity);
     const isPhone = /^\+?\d{9,15}$/.test(compactIdentity);
     const identity = isGuestId ? rawIdentity : isPhone ? compactIdentity : 'guest';
     const ip = clientIp(req);
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
           await executeTurso(
             `INSERT INTO profiles (id, phone_number, full_name, province, free_scans_remaining, is_subscribed)
              VALUES (?, ?, 'Agricultor GE', ?, 5, 0);`,
-            [newId, cleanPhone, province]
+            [newId, cleanPhone, safeProvince]
           );
         }
       } catch (dbErr) {
@@ -92,6 +92,8 @@ export async function POST(req: NextRequest) {
     const mimeType = isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg';
 
     const organText = safeOrgan === 'fruit' ? 'fruto o mazorca' : organ === 'leaf' ? 'hoja o follaje' : organ === 'stem' ? 'tallo o tronco' : 'planta completa';
+    const CROP_NAMES: Record<string,string> = { cacao:'cacao', yuca:'yuca / mandioca', platano:'plátano / banano', cafe:'café robusta', palma:'palma aceitera', hortalizas:'hortalizas / tomate' };
+    const cropHint = CROP_NAMES[String(formData.get('crop') || '')] || '';
 
     const systemPrompt = `Eres el sistema central de diagnóstico agronómico y fitosanitario de "Agrónomo GE" para Guinea Ecuatorial (Bioko, Río Muni) y África Central y Occidental.
 Eres un fitopatólogo experto de nivel internacional (normas FAO / CABI Plantwise / Plantix) especializado en cultivos tropicales:
@@ -102,7 +104,7 @@ Eres un fitopatólogo experto de nivel internacional (normas FAO / CABI Plantwis
 - Palma Aceitera (Elaeis guineensis): Pudrición del cogollo, Marchitez por Fusarium, Anillo rojo.
 - Hortalizas y Frutales: Tizón tardío, Mosca blanca, Antracnosis de papaya y mango.
 
-El agricultor indica que está fotografiando: ${organText}.
+El agricultor indica que está fotografiando: ${organText}.${cropHint ? ` Cultivo indicado por el agricultor: ${cropHint} (úsalo como contexto; si la foto muestra claramente otro cultivo, dilo en crop_detected).` : ''} Provincia: ${safeProvince}.
 
 Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con un JSON válido con esta estructura:
 {
@@ -266,7 +268,7 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
       success: true,
       data: diagnosticResult,
       diagnosis_id: diagnosisId,
-      quota_remaining: isSubscribed ? 'Ilimitado (Suscripción Activa)' : isDemo || usedLocalModel ? freeLeft : Math.max(0, freeLeft - 1),
+      quota_remaining: 'PRO · libre',
       diagnosis_mode: usedLocalModel ? 'local_model' : 'api_cascade',
       ai_provider: aiProvider,
       ai_model: aiModel

@@ -2,12 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Agrotec Ultra v2 — Herbario de precisión. Fuentes Fraunces+Inter vía next/font (autoalojadas en build; el conector GitHub no admite binarios .woff2) */
+/* Agrotec Ultra v3 — iOS premium claro, editorial, campo GE */
+@font-face { font-family:'Fraunces'; src:url('/fonts/fraunces-var.woff2') format('woff2'); font-weight:400 700; font-display:swap; }
+@font-face { font-family:'Fraunces'; src:url('/fonts/fraunces-var-italic.woff2') format('woff2'); font-weight:400 700; font-style:italic; font-display:swap; }
+@font-face { font-family:'Inter'; src:url('/fonts/inter-latin-400-normal.woff2') format('woff2'); font-weight:400; font-display:swap; }
+@font-face { font-family:'Inter'; src:url('/fonts/inter-latin-500-normal.woff2') format('woff2'); font-weight:500; font-display:swap; }
+@font-face { font-family:'Inter'; src:url('/fonts/inter-latin-600-normal.woff2') format('woff2'); font-weight:600; font-display:swap; }
+@font-face { font-family:'Inter'; src:url('/fonts/inter-latin-700-normal.woff2') format('woff2'); font-weight:700; font-display:swap; }
+@font-face { font-family:'Inter'; src:url('/fonts/inter-latin-800-normal.woff2') format('woff2'); font-weight:800; font-display:swap; }
 
 :root { --paper:#F6F3EA; --ink:#0C2417; --forest:#0B3D24; --ge-green:#00732F; --ge-blue:#0072CE; --ge-red:#E31B23; --cacao:#B46A28; }
 html { scroll-behavior:smooth; }
-body { margin:0; padding:0; overflow-x:hidden; font-family:var(--font-inter),'Inter',system-ui,-apple-system,'SF Pro Text','Segoe UI',Roboto,sans-serif; background:var(--paper); color:var(--ink); -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
-.font-display { font-family:var(--font-fraunces),'Fraunces',Georgia,serif; font-optical-sizing:auto; }
+body { margin:0; padding:0; overflow-x:hidden; font-family:'Inter',system-ui,-apple-system,'SF Pro Text','Segoe UI',Roboto,sans-serif; background:var(--paper); color:var(--ink); -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+.font-display { font-family:'Fraunces',Georgia,serif; font-optical-sizing:auto; }
 
 .ag-bg { background:
   radial-gradient(900px 520px at 12% -8%, rgba(0,115,47,.14), transparent 60%),
@@ -84,3 +91,99 @@ body{ font-feature-settings:"cv01","ss03"; letter-spacing:-0.011em; }
 .ag-dock button[class*="font-extrabold"]{ color:#fff!important; }
 .ag-dock button div[class*="bg-[#E2F1DC]"]{ background:rgba(198,241,109,.2)!important; color:var(--lime)!important; }
 @media (prefers-reduced-motion:reduce){ .ag-ticker-track{animation:none} .ag-step,.ag-cta{transition:none} }
+
+/* ===== Agrotec v4 natural (tokens diseño 2026-12-21) =====
+   Papel #F6F1E7 · tarjeta #FFFCF5 · tinta cacao #241A12 · hoja #1E5B3A
+   Fotografía documental protagonista, listas agrupadas, cristal solo tab bar. */
+:root{ --paper:#F6F1E7; --card:#FFFCF5; --ink:#241A12; --muted:#6F6257; --leaf:#1E5B3A; --leaf-vivo:#2E7D4F; --cacao:#8A4B1F; --ochre:#C98A2D; --line:#E4D9C8; --tab-pill:#DDEBDD; --forest:#1E5B3A; --ge-green:#2E7D4F; }
+body{ font-family:system-ui,-apple-system,'SF Pro Text','Segoe UI',Roboto,sans-serif; background:var(--paper); color:var(--ink); }
+.font-display{ font-family:system-ui,-apple-system,'SF Pro Display','Segoe UI',Roboto,sans-serif; letter-spacing:-.02em; }
+.ag-bg{ background:linear-gradient(180deg,#FAF6EC 0%,var(--paper) 45%,#F1EAD9 100%); }
+.ag-bg::after{ display:none; }
+.ag-topbar{ background:rgba(255,252,245,.82); border:1px solid var(--line); box-shadow:0 14px 36px -20px rgba(36,26,18,.35); }
+.ios-glass,.ios-card,.glass-panel{ background:rgba(255,252,245,.88); border:1px solid var(--line); box-shadow:0 14px 36px -22px rgba(36,26,18,.35); }
+.ag-dock{ background:rgba(255,252,245,.86); backdrop-filter:blur(22px) saturate(160%); -webkit-backdrop-filter:blur(22px) saturate(160%); border:1px solid var(--line); box-shadow:0 18px 44px -18px rgba(36,26,18,.4); }
+.ag-dock button{ color:var(--muted)!important; }
+.ag-instrument{ border:1px solid rgba(221,235,221,.25); background:radial-gradient(560px 300px at 85% -10%,rgba(46,125,79,.5),transparent 60%),linear-gradient(160deg,#1E5B3A 0%,#143D27 60%,#0E2C1C 100%); box-shadow:0 32px 64px -30px rgba(20,61,39,.7); }
+.ag-instrument::before{ display:none; }
+.ag-dossier{ background:var(--card); border:1px solid var(--line); border-top:4px solid var(--leaf); }
+.ag-chip-on{ background:var(--leaf)!important; }
+.ag-chip-on svg{ color:#fff; }
+.ag-scanline{ background:linear-gradient(90deg,transparent,#7BC98F,#DDEBDD,#7BC98F,transparent); box-shadow:0 0 16px 3px rgba(123,201,143,.5); animation-duration:2.4s; }
+.ag-step{ background:var(--card); border:1px solid var(--line); }
+button{ -webkit-tap-highlight-color:transparent; }
+button:active{ transform:scale(.98); }
+@media (prefers-reduced-motion:reduce){ button:active{transform:none} }
+
+/* ===== Agrotec v5 — Sello de parcela + fondo vivo de dosel (2026-12-21) =====
+   Identidad: etiqueta de saco de cacao cosida (costura, bandera, seis estrellas),
+   no pastilla genérica con sparkles. Fondo: luz filtrada entre hojas de parcela,
+   sombras de hoja en parallax y polen; solo transform/opacity para móvil. */
+.ag-bg{ position:relative; isolation:isolate; overflow-x:clip; }
+.ag-ambient{ position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none; contain:strict;
+  --amb-a:rgba(46,125,79,.20); --amb-b:rgba(201,138,45,.16); --amb-c:rgba(0,114,206,.08); --leaf:rgba(30,91,58,.10);
+  transition:opacity .8s ease; }
+.ag-bg[data-tab="scan"] .ag-ambient{ --amb-a:rgba(46,125,79,.28); --amb-b:rgba(198,241,109,.20); --leaf:rgba(30,91,58,.13); }
+.ag-bg[data-tab="cultivos"] .ag-ambient{ --amb-a:rgba(138,75,31,.18); --amb-b:rgba(201,138,45,.22); --leaf:rgba(138,75,31,.10); }
+.ag-bg[data-tab="agronomo"] .ag-ambient{ --amb-a:rgba(0,114,206,.12); --amb-b:rgba(46,125,79,.16); --leaf:rgba(20,61,39,.09); }
+.ag-dapple{ position:absolute; border-radius:50%; will-change:transform,opacity; }
+.ag-dapple-a{ width:72vmax; height:72vmax; left:-24vmax; top:-30vmax;
+  background:radial-gradient(circle at 38% 38%,var(--amb-a),transparent 62%); animation:agDappleA 26s ease-in-out infinite alternate; }
+.ag-dapple-b{ width:60vmax; height:60vmax; right:-22vmax; top:-14vmax;
+  background:radial-gradient(circle at 62% 40%,var(--amb-b),transparent 62%); animation:agDappleB 32s ease-in-out infinite alternate; }
+.ag-dapple-c{ width:66vmax; height:66vmax; left:8vmax; bottom:-38vmax;
+  background:radial-gradient(circle at 50% 50%,var(--amb-c),transparent 62%); animation:agDappleA 38s ease-in-out infinite alternate-reverse; }
+@keyframes agDappleA{ from{transform:translate3d(0,0,0) scale(1);opacity:.75} to{transform:translate3d(6vmax,4vmax,0) scale(1.14);opacity:1} }
+@keyframes agDappleB{ from{transform:translate3d(0,0,0) scale(1.1);opacity:1} to{transform:translate3d(-5vmax,6vmax,0) scale(.94);opacity:.7} }
+.ag-leaf{ position:absolute; color:var(--leaf); will-change:transform; transform-origin:50% 0%; }
+.ag-leaf-a{ width:190px; right:-52px; top:-34px; transform:rotate(24deg); animation:agSway 11s ease-in-out infinite alternate; }
+.ag-leaf-b{ width:150px; left:-58px; top:34vh; transform:rotate(-32deg); animation:agSway 14s ease-in-out infinite alternate-reverse; }
+.ag-leaf-c{ width:120px; right:-34px; bottom:6vh; transform:rotate(48deg); opacity:.7; animation:agSway 17s ease-in-out infinite alternate; }
+@keyframes agSway{ from{rotate:-3.2deg; translate:0 0} to{rotate:3.6deg; translate:0 14px} }
+.ag-pollen{ position:absolute; inset:-12% 0; opacity:.5; will-change:transform;
+  background-image:
+    radial-gradient(circle 2px at 18% 22%,rgba(201,138,45,.55) 98%,transparent),
+    radial-gradient(circle 1.6px at 72% 14%,rgba(46,125,79,.5) 98%,transparent),
+    radial-gradient(circle 2.2px at 86% 46%,rgba(201,138,45,.45) 98%,transparent),
+    radial-gradient(circle 1.5px at 34% 58%,rgba(46,125,79,.45) 98%,transparent),
+    radial-gradient(circle 2px at 58% 78%,rgba(201,138,45,.5) 98%,transparent),
+    radial-gradient(circle 1.6px at 10% 86%,rgba(46,125,79,.4) 98%,transparent);
+  animation:agPollen 24s linear infinite alternate; }
+@keyframes agPollen{ from{transform:translate3d(0,-2%,0)} to{transform:translate3d(2.5%,3%,0)} }
+.ag-contours{ position:absolute; left:0; right:0; bottom:-6px; width:100%; height:180px; color:rgba(138,75,31,.13); animation:agContour 30s ease-in-out infinite alternate; }
+@keyframes agContour{ from{transform:translate3d(0,6px,0)} to{transform:translate3d(-14px,-4px,0)} }
+
+/* Sello de parcela: etiqueta cosida de saco de cacao */
+.ag-seal{ position:relative; display:inline-flex; align-items:center; gap:8px; white-space:nowrap;
+  background:linear-gradient(150deg,#1E5B3A,#143D27 70%); color:#F6F1E7;
+  border-radius:10px 14px 14px 10px; padding:6px 12px 6px 14px; transform:rotate(-1.1deg);
+  box-shadow:0 10px 24px -12px rgba(20,61,39,.75),inset 0 1px 0 rgba(255,255,255,.22);
+  animation:agSealIn .7s cubic-bezier(.22,1.4,.36,1) both; overflow:hidden; }
+.ag-seal::before{ content:''; position:absolute; inset:3px; border:1.4px dashed rgba(246,241,231,.55);
+  border-radius:7px 11px 11px 7px; pointer-events:none; }
+.ag-seal::after{ content:''; position:absolute; top:0; bottom:0; width:34%; left:-45%;
+  background:linear-gradient(100deg,transparent,rgba(255,252,245,.28),transparent);
+  transform:skewX(-18deg); animation:agSealShine 5.5s ease-in-out 1.2s infinite; }
+@keyframes agSealIn{ from{opacity:0;transform:rotate(-4deg) translateY(-8px) scale(.92)} to{opacity:1;transform:rotate(-1.1deg)} }
+@keyframes agSealShine{ 0%,72%{left:-45%} 88%,100%{left:120%} }
+.ag-seal-flag{ position:absolute; left:0; top:0; bottom:0; width:5px; display:flex; flex-direction:column; }
+.ag-seal-flag i{ flex:1 } .ag-seal-flag i:nth-child(1){background:#00732F} .ag-seal-flag i:nth-child(2){background:#FFFCF5} .ag-seal-flag i:nth-child(3){background:#E31B23}
+.ag-seal-pod{ width:26px; height:26px; color:#E9C46A; flex-shrink:0; filter:drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+.ag-seal-text{ display:flex; flex-direction:column; line-height:1.05; }
+.ag-seal-text small{ font-size:7.5px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:rgba(246,241,231,.78); }
+.ag-seal-text strong{ font-size:13px; font-weight:800; letter-spacing:-.01em; }
+.ag-seal-stars{ font-size:6px; letter-spacing:1.5px; color:#E9C46A; align-self:flex-start; margin-top:2px; }
+@media (max-width:420px){ .ag-seal{ padding:5px 9px 5px 11px; gap:6px } .ag-seal-pod{width:22px;height:22px}
+  .ag-seal-text small{font-size:6.5px} .ag-seal-text strong{font-size:12px} .ag-seal-stars{display:none} }
+
+/* Transiciones vivas: entrada por pestaña y foto protagonista con respiro */
+@keyframes agTabIn{ from{opacity:0;transform:translateY(14px) scale(.995)} to{opacity:1;transform:none} }
+.ag-bg[data-tab] section,.ag-bg[data-tab] figure{ animation:agTabIn .55s cubic-bezier(.22,1,.36,1) both; }
+@keyframes agKenBurns{ from{transform:scale(1.02)} to{transform:scale(1.09) translateY(-1.5%)} }
+.ag-bg figure img{ animation:agKenBurns 18s ease-in-out infinite alternate; will-change:transform; }
+
+@media (prefers-reduced-motion:reduce){
+  .ag-dapple,.ag-leaf,.ag-pollen,.ag-contours,.ag-seal,.ag-seal::after,.ag-bg figure img,.ag-bg[data-tab] section,.ag-bg[data-tab] figure{ animation:none!important; }
+  .ag-seal{ transform:rotate(-1.1deg); }
+}
+@media (prefers-reduced-data:reduce){ .ag-pollen,.ag-contours{ display:none; } }

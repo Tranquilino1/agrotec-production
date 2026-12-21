@@ -1,18 +1,32 @@
 {
-  "name": "Agrotec - IA Agrícola Guinea Ecuatorial",
-  "short_name": "Agrotec",
-  "description": "Diagnóstico inteligente de cultivos, plagas y enfermedades mediante Inteligencia Artificial para agricultores de Guinea Ecuatorial.",
+  "name": "Agrotec PRO - IA Agrícola Guinea Ecuatorial",
+  "short_name": "Agrotec PRO",
+  "description": "Diagnóstico de cultivos con IA para Guinea Ecuatorial: escaneo libre PRO, guía y calculadora sin conexión.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0D1A12",
-  "theme_color": "#00732F",
+  "background_color": "#F6F1E7",
+  "theme_color": "#1E5B3A",
   "lang": "es",
-  "categories": ["business", "productivity", "utilities"],
+  "categories": [
+    "business",
+    "productivity",
+    "utilities"
+  ],
   "icons": [
-    { "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
   ],
   "shortcuts": [
     {
@@ -20,7 +34,12 @@
       "short_name": "Escanear",
       "description": "Abrir cámara para diagnosticar una hoja o planta",
       "url": "/?action=scan",
-      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/icons/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

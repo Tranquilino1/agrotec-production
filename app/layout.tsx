@@ -1,15 +1,11 @@
 import type { Metadata, Viewport } from 'next';
-import { Fraunces, Inter } from 'next/font/google';
 import './globals.css';
-
-const fraunces = Fraunces({ subsets: ['latin'], style: ['normal', 'italic'], display: 'swap', variable: '--font-fraunces' });
-const inter = Inter({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], display: 'swap', variable: '--font-inter' });
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export const metadata: Metadata = {
-  title: 'Agrotec - IA Agrícola Guinea Ecuatorial',
+  title: 'Agrotec PRO - IA Agrícola Guinea Ecuatorial',
   description: 'Diagnóstico inteligente de cultivos, plagas y enfermedades botánicas para Guinea Ecuatorial con IA Vision y almacenamiento Turso Cloud.',
   manifest: '/manifest.json',
   appleWebApp: {
@@ -24,11 +20,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#F6F3EA',
+  themeColor: '#F6F1E7',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  maximumScale: 5,
+  userScalable: true,
 };
 
 const jsonLd = {
@@ -41,7 +37,7 @@ const jsonLd = {
       'applicationCategory': 'BusinessApplication',
       'offers': {
         '@type': 'Offer',
-        'price': '2000',
+        'price': '0',
         'priceCurrency': 'XAF'
       },
       'description': 'Sistema de diagnóstico fitosanitario con Inteligencia Artificial para agricultores y cooperativas de Guinea Ecuatorial.'
@@ -54,7 +50,7 @@ const jsonLd = {
         'name': 'Equatorial Guinea'
       },
       'currenciesAccepted': 'XAF',
-      'paymentAccepted': 'Tarjetas Prepago Rasca, Efectivo en Cooperativas',
+      'paymentAccepted': 'Gratuito por ahora',
       'url': 'https://agrotec-production.vercel.app'
     },
     {
@@ -94,7 +90,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body className={`${fraunces.variable} ${inter.variable} bg-[#F6F3EA] antialiased`}>
+      <body className="bg-[#F6F1E7] antialiased">
         {children}
       </body>
     </html>

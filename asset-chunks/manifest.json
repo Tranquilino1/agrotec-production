@@ -1,0 +1,67 @@
+[
+  {
+    "prefix": "asset-00.b64.",
+    "out": "public/fonts/fraunces-var-italic.woff2",
+    "sha256": "456a3666790fdb1d4eab559d7d1c8b9a17a35a33d00c25c616becc59eee04b98"
+  },
+  {
+    "prefix": "asset-01.b64.",
+    "out": "public/fonts/fraunces-var.woff2",
+    "sha256": "0c1f61f79bbc1ee1676e9e84cc062066b4ec64ed48d29b9a18526da5aeab245b"
+  },
+  {
+    "prefix": "asset-02.b64.",
+    "out": "public/fonts/inter-latin-400-normal.woff2",
+    "sha256": "8909904ab6c872eb994093482a88a28eca2cd95912d7b6fecd72103b0dc07edc"
+  },
+  {
+    "prefix": "asset-03.b64.",
+    "out": "public/fonts/inter-latin-500-normal.woff2",
+    "sha256": "f3779f1efccc4bdcdf9c0a02ab95bf6bd092ed09c48c08cedc725889edd1d19f"
+  },
+  {
+    "prefix": "asset-04.b64.",
+    "out": "public/fonts/inter-latin-600-normal.woff2",
+    "sha256": "f9a06e79cd3a2a20951c0f0e28f66dd0e6d3fda73911d640a2125c8fcb78f21a"
+  },
+  {
+    "prefix": "asset-05.b64.",
+    "out": "public/fonts/inter-latin-700-normal.woff2",
+    "sha256": "6f56409fd3d64bb85f7d070bce20749db2d66b6d63cec586cc22d1c761be2491"
+  },
+  {
+    "prefix": "asset-06.b64.",
+    "out": "public/fonts/inter-latin-800-normal.woff2",
+    "sha256": "a7d0a50f15d389cad679238466bdb5fc9787aa0715719064ce25abaff042820d"
+  },
+  {
+    "prefix": "asset-07.b64.",
+    "out": "public/icons/icon-192x192.png",
+    "sha256": "517fb6bb5a4bef4d73f42338c755ab4d863fc6ab9d520974559abbe98f443987"
+  },
+  {
+    "prefix": "asset-08.b64.",
+    "out": "public/icons/icon-512x512.png",
+    "sha256": "dd30dfe595e29d3992247f3a356865a3740429900b03b30d27550f09ea8138ad"
+  },
+  {
+    "prefix": "asset-09.b64.",
+    "out": "public/v4/cacao-bosque.jpg",
+    "sha256": "8911e51dd359b3797d84c57c556c1c6925a56f5f803c0856ba765f8bb7ba0b6b"
+  },
+  {
+    "prefix": "asset-10.b64.",
+    "out": "public/v4/hoja-macro.jpg",
+    "sha256": "3a3499c19c7d518fbfa9cff15ca7376ce0aeba411b1681801dbe38780cdb92d6"
+  },
+  {
+    "prefix": "asset-11.b64.",
+    "out": "public/v4/manos-hoja.jpg",
+    "sha256": "2ca94c6e584ac424c7fb6000f2717adbb4ab292a6fd8f3c67c9b4a06a7eae291"
+  },
+  {
+    "prefix": "asset-12.b64.",
+    "out": "public/v4/parcela-lluvia.jpg",
+    "sha256": "cc5105394a39d7d234ecc993bc6fb4c37578b052c9a55c84d4f17a12e098ebbf"
+  }
+]
