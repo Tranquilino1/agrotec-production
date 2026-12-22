@@ -14,7 +14,7 @@ Aplicación Web Progresiva (PWA) de diagnóstico agrícola por Inteligencia Arti
 
 - **Proyecto separado de Doctor Evuna / Salud Guinea:** repos, backends,
   claves y despliegues independientes. No mezclar.
-- **Producción:** https://agrotec-production.vercel.app · Tienda:
+- **Producción:** https://agrotec.aidage.tech · Tienda:
   https://tranquilino1.github.io/agrotec-production/
 - **Android:** Agrotec **3.3 corregida** (`versionCode 9` / 3.3.0), APK
   firmada v2+v3 instalable, 47 MB, SHA-256
