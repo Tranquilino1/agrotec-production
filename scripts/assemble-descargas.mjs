@@ -11,9 +11,9 @@ const jobs = [
     sha256: "875de35b734d8e536aca51d8f19beb81a9f8da9198da0e35cb15834dbe67786c",
   },
   {
-    prefix: "agrotec-ios-3.0.0.b64.",
-    out: "Agrotec-3.0.0-unsigned.ipa",
-    sha256: "23afd775c7024e1d55430656a8fd2bb28a870e6c1cde75242e5ded5e5e209398",
+    prefix: "agrotec-ios-3.16.18.b64.",
+    out: "Agrotec-3.16.18-unsigned.ipa",
+    sha256: "8d2015c76e1a437cf10a4b6c9c92baf6e2d2dd35e32f8970e2fb231a563c5522",
   },
 ];
 
