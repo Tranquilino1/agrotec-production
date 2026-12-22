@@ -96,20 +96,22 @@ type OpenAiCompatibleProvider = 'openrouter' | 'groq' | 'cerebras' | 'sambanova'
 // soportan seguro; en el resto el parser ya extrae el JSON del texto.
 const OPENAI_COMPATIBLE: Record<
   OpenAiCompatibleProvider,
-  { endpoint: string; apiKeyEnv: string; modelEnv: string; defaultModel: string; jsonObject: boolean }
+  { endpoint: string; apiKeyEnv: string; modelEnv: string; defaultModel: string; fallbackModels: string[]; jsonObject: boolean }
 > = {
   openrouter: {
     endpoint: 'https://openrouter.ai/api/v1/chat/completions',
     apiKeyEnv: 'OPENROUTER_API_KEY',
     modelEnv: 'OPENROUTER_MODEL',
-    defaultModel: 'meta/muse-ember-1.1:free',
+    defaultModel: 'openrouter/free',
+    fallbackModels: ['google/gemma-4-31b-it:free', 'z-ai/glm-5.3:free', 'nvidia/nemotron-3.5-lightning:free', 'google/gemma-4-26b-a4b-it:free'],
     jsonObject: true,
   },
   groq: {
     endpoint: 'https://api.groq.com/openai/v1/chat/completions',
     apiKeyEnv: 'GROQ_API_KEY',
     modelEnv: 'GROQ_MODEL',
-    defaultModel: 'qwen/qwen3.8-27b',
+    defaultModel: 'llama-3.3-70b-versatile',
+    fallbackModels: ['qwen/qwen3.8-27b', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b'],
     jsonObject: true,
   },
   cerebras: {
@@ -117,13 +119,15 @@ const OPENAI_COMPATIBLE: Record<
     apiKeyEnv: 'CEREBRAS_API_KEY',
     modelEnv: 'CEREBRAS_MODEL',
     defaultModel: 'gpt-oss-120b',
+    fallbackModels: ['llama-3.3-70b', 'qwen-3-32b'],
     jsonObject: false,
   },
   sambanova: {
     endpoint: 'https://api.sambanova.ai/v1/chat/completions',
     apiKeyEnv: 'SAMBANOVA_API_KEY',
     modelEnv: 'SAMBANOVA_MODEL',
-    defaultModel: 'gpt-oss-120b',
+    defaultModel: 'Meta-Llama-3.3-70B-Instruct',
+    fallbackModels: ['gpt-oss-120b', 'Meta-Llama-3.1-8B-Instruct'],
     jsonObject: false,
   },
   zai: {
@@ -131,6 +135,7 @@ const OPENAI_COMPATIBLE: Record<
     apiKeyEnv: 'ZAI_API_KEY',
     modelEnv: 'ZAI_MODEL',
     defaultModel: 'glm-4.7-flash',
+    fallbackModels: ['glm-4.5-flash'],
     jsonObject: false,
   },
 };
@@ -165,73 +170,131 @@ async function callOpenAiCompatible(
   const config = OPENAI_COMPATIBLE[provider];
   const apiKey = cleanKey(process.env[config.apiKeyEnv]);
   if (!apiKey) throw new Error('Proveedor no configurado');
-  const model = process.env[config.modelEnv] || config.defaultModel;
-  const payload: Record<string, unknown> = {
-    model,
-    temperature: 0.25,
-    max_tokens: 700,
-    ...(config.jsonObject ? { response_format: { type: 'json_object' } } : {}),
-    messages: [{ role: 'user', content: prompt }],
-  };
-  if (provider === 'openrouter') payload.provider = { data_collection: 'deny' };
-  else if (provider === 'groq') payload.reasoning_effort = 'none';
-  // GLM-4.7-Flash razona por defecto y puede agotar max_tokens sin responder.
-  else if (provider === 'zai') payload.thinking = { type: 'disabled' };
+  // Modelo de entorno primero, luego default y reservas: un modelo que deja
+  // de ser gratuito (404) o agota cuota diaria (429) no tumba al proveedor.
+  const models = Array.from(new Set([
+    process.env[config.modelEnv], config.defaultModel, ...config.fallbackModels,
+  ].filter((m): m is string => Boolean(m))));
+  let lastError: unknown = null;
+  for (const model of models) {
+    try {
+      const payload: Record<string, unknown> = {
+        model,
+        temperature: 0.25,
+        max_tokens: 700,
+        ...(config.jsonObject ? { response_format: { type: 'json_object' } } : {}),
+        messages: [{ role: 'user', content: prompt }],
+      };
+      if (provider === 'openrouter') payload.provider = { data_collection: 'deny' };
+      else if (provider === 'groq' && model.startsWith('qwen/')) payload.reasoning_effort = 'none';
+      // GLM-4.7-Flash razona por defecto y puede agotar max_tokens sin responder.
+      else if (provider === 'zai') payload.thinking = { type: 'disabled' };
 
-  const json = await fetchJson(config.endpoint, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-      ...(provider === 'openrouter'
-        ? {
-            'HTTP-Referer': process.env.NEXT_PUBLIC_APP_URL || 'https://agrotec-production.vercel.app',
-            'X-Title': 'Agrotec Guinea Ecuatorial',
-          }
-        : {}),
-    },
-    body: JSON.stringify(payload),
-  });
-  return extractContent(json);
+      const json = await fetchJson(config.endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          ...(provider === 'openrouter'
+            ? {
+                'HTTP-Referer': process.env.NEXT_PUBLIC_APP_URL || 'https://agrotec-production.vercel.app',
+                'X-Title': 'Agrotec Guinea Ecuatorial',
+              }
+            : {}),
+        },
+        body: JSON.stringify(payload),
+      });
+      return extractContent(json);
+    } catch (error: any) {
+      lastError = error;
+      console.warn(`[Agrotec assistant] ${provider}/${model} falló`, {
+        status: error?.status,
+        message: String(error?.message || error).slice(0, 140),
+      });
+      // 401/403 = clave mala: cambiar de modelo no ayuda.
+      if (error?.status === 401 || error?.status === 403) break;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Proveedor no disponible');
 }
 
 async function callGemini(prompt: string): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = cleanKey(process.env.GEMINI_API_KEY);
   if (!apiKey) throw new Error('Proveedor no configurado');
-  const model = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
+  const models = Array.from(new Set([
+    process.env.GEMINI_MODEL, 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite',
+    'gemini-2.5-flash', 'gemini-2.0-flash-lite',
+  ].filter((m): m is string => Boolean(m))));
   const { GoogleGenerativeAI } = await import('@google/generative-ai');
   const genAI = new GoogleGenerativeAI(apiKey);
-  const generativeModel = genAI.getGenerativeModel({
-    model,
-    generationConfig: { temperature: 0.25, responseMimeType: 'application/json' },
-  });
-  const result = await Promise.race([
-    generativeModel.generateContent(prompt),
-    new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Tiempo agotado')), TIMEOUT_MS)),
-  ]);
-  return result.response.text();
+  let lastError: unknown = null;
+  for (const model of models) {
+    try {
+      const generativeModel = genAI.getGenerativeModel({
+        model,
+        generationConfig: { temperature: 0.25, responseMimeType: 'application/json' },
+      });
+      const result = await Promise.race([
+        generativeModel.generateContent(prompt),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Tiempo agotado')), TIMEOUT_MS)),
+      ]);
+      const text = result.response.text();
+      if (text && text.trim()) return text;
+      throw new Error('Respuesta sin texto');
+    } catch (error: any) {
+      lastError = error;
+      console.warn(`[Agrotec assistant] gemini/${model} falló`, {
+        message: String(error?.message || error).slice(0, 140),
+      });
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Proveedor no disponible');
 }
 
 async function callCloudflare(prompt: string): Promise<string> {
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-  const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+  const accountId = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+  const apiToken = cleanKey(process.env.CLOUDFLARE_API_TOKEN);
   if (!accountId || !apiToken) throw new Error('Proveedor no configurado');
-  const model = process.env.CLOUDFLARE_TEXT_MODEL || '@cf/meta/llama-3.1-8b-instruct';
-  const json = await fetchJson(
-    `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`,
-    {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        messages: [{ role: 'user', content: prompt }],
-        temperature: 0.25,
-        max_tokens: 700,
-      }),
-    },
-  );
-  const content = json?.result?.response;
-  if (typeof content !== 'string') throw new Error('Respuesta sin texto');
-  return content;
+  // CLOUDFLARE_MODEL en Vercel apunta al modelo de visión (diagnóstico);
+  // para texto se usa CLOUDFLARE_TEXT_MODEL o los modelos de texto de reserva.
+  const models = Array.from(new Set([
+    process.env.CLOUDFLARE_TEXT_MODEL,
+    '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    '@cf/meta/llama-3.1-8b-instruct-fast',
+    '@cf/meta/llama-3.2-3b-instruct',
+  ].filter((m): m is string => Boolean(m))));
+  let lastError: unknown = null;
+  for (const model of models) {
+    try {
+      const json = await fetchJson(
+        `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: [{ role: 'user', content: prompt }],
+            temperature: 0.25,
+            max_tokens: 700,
+          }),
+        },
+      );
+      const content = json?.result?.response;
+      // Cloudflare a veces devuelve el JSON ya parseado como objeto.
+      if (content && typeof content === 'object') return JSON.stringify(content);
+      if (typeof content === 'string' && content.trim()) return content;
+      const alt = json?.result?.choices?.[0]?.message?.content;
+      if (typeof alt === 'string' && alt.trim()) return alt;
+      throw new Error('Respuesta sin texto');
+    } catch (error: any) {
+      lastError = error;
+      console.warn(`[Agrotec assistant] cloudflare/${model} falló`, {
+        status: error?.status,
+        message: String(error?.message || error).slice(0, 140),
+      });
+      if (error?.status === 401 || error?.status === 403) break;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Proveedor no disponible');
 }
 
 const PROVIDERS = {
@@ -261,8 +324,11 @@ function configuredProviders(): ProviderName[] {
     .split(',')
     .map((value) => value.trim().toLowerCase())
     .filter((value): value is ProviderName => value in PROVIDERS);
-  // Sin clave se salta sin error; sin duplicados (nunca reintentar el mismo).
-  return Array.from(new Set(requested)).filter(hasCredentials);
+  // Sin clave se salta sin error; sin duplicados. Aunque AI_PROVIDER_ORDER
+  // venga recortado, todo proveedor con clave entra al final de la cascada:
+  // excluir Z.AI/SambaNova/Cerebras fue la causa del 503 total.
+  const all = Object.keys(PROVIDERS) as ProviderName[];
+  return Array.from(new Set([...requested, ...all])).filter(hasCredentials);
 }
 
 export async function answerWithFreeProviders(input: AssistantInput) {
@@ -302,7 +368,13 @@ export async function translateForVoice(text: string, language: string): Promise
         if (typeof parsed.text === 'string' && parsed.text.trim()) return parsed.text.trim().slice(0, 1600);
       }
       if (cleaned) return cleaned.slice(0, 1600);
-    } catch (error) { lastError = error; }
+    } catch (error: any) {
+      lastError = error;
+      console.warn(`[Agrotec translate] ${provider} falló`, {
+        status: error?.status,
+        message: String(error?.message || error).slice(0, 140),
+      });
+    }
   }
   throw lastError instanceof Error ? lastError : new Error('Traducción no disponible');
 }
