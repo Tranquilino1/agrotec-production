@@ -66,8 +66,10 @@ export async function POST(req: NextRequest) {
       }))
       .filter((item: any) => item.content);
 
+    const language = cleanText((body as any).language, 8) || 'es';
     const result = await answerWithFreeProviders({
       question,
+      language,
       province,
       diagnosisContext: diagnosisContext((body as any).diagnosis),
       history,

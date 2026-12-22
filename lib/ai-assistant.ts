@@ -1,5 +1,6 @@
 type AssistantInput = {
   question: string;
+  language?: string;
   province?: string;
   diagnosisContext?: string;
   history?: Array<{ role: 'user' | 'assistant'; content: string }>;
@@ -10,14 +11,23 @@ type AssistantInput = {
 // al siguiente proveedor sin reintentar el mismo.
 const TIMEOUT_MS = 20_000;
 
+export const LANG_NAMES: Record<string, string> = {
+  es: 'español de Guinea Ecuatorial', fr: 'français (Gabon)', en: 'English',
+  pt: 'português', de: 'Deutsch', ru: 'русский', zh: '中文',
+};
+export function langName(code?: string): string {
+  return LANG_NAMES[(code || 'es').slice(0, 2)] || LANG_NAMES.es;
+}
+
 function buildPrompt(input: AssistantInput): string {
+  const lang = langName(input.language);
   const history = (input.history || [])
     .slice(-6)
     .map((item) => `${item.role === 'user' ? 'Agricultor' : 'Asistente'}: ${item.content}`)
     .join('\n');
 
   return `Eres la asistente agrícola de Agrotec para agricultores de Guinea Ecuatorial.
-Responde en español claro, práctico y breve (máximo 220 palabras), adaptado a Bioko, Río Muni y cultivos tropicales.
+Responde ÚNICAMENTE en ${lang}, claro, práctico y breve (máximo 220 palabras), adaptado a Bioko, Río Muni y cultivos tropicales. Ni una palabra en otro idioma, aunque la consulta o el contexto vengan en español.
 Solo respondes consultas agrícolas relacionadas: cultivos, plagas, enfermedades, tratamiento, dosis, prevención, riego, suelo, cosecha y uso de Agrotec.
 Si la consulta no es agrícola, redirige amablemente a temas de cultivo.
 Seguridad: no inventes dosis de productos químicos; si falta la etiqueta o concentración, pide revisarla y recomienda prudencia, guantes, mascarilla, botas, no aplicar con lluvia inminente y respetar plazos de seguridad. Prioriza medidas culturales y opciones de bajo coste disponibles localmente. No afirmes un diagnóstico definitivo sin foto; sugiere escanear cuando haya síntomas.
@@ -28,7 +38,7 @@ ${history ? `Conversación reciente:\n${history}\n` : ''}
 Consulta actual: ${input.question}
 
 Devuelve únicamente JSON válido:
-{"answer":"respuesta útil en español","suggested_questions":["pregunta breve 1","pregunta breve 2","pregunta breve 3"]}`;
+{"answer":"respuesta útil en ${lang}","suggested_questions":["pregunta breve 1 en ${lang}","pregunta breve 2 en ${lang}","pregunta breve 3 en ${lang}"]}`;
 }
 
 function parseAnswer(text: string): { answer: string; suggested_questions: string[] } {
@@ -272,4 +282,27 @@ export async function answerWithFreeProviders(input: AssistantInput) {
     }
   }
   throw lastError instanceof Error ? lastError : new Error('Asistente no disponible');
+}
+
+
+// Traduce texto (diagnóstico, fichas, legal, noticias) al idioma elegido
+// para que la voz lo lea en ese idioma, nunca en español con voz extranjera.
+export async function translateForVoice(text: string, language: string): Promise<string> {
+  const lang = langName(language);
+  const prompt = `Traduce fielmente el siguiente texto agrícola al ${lang}. Conserva cifras, nombres de cultivos y productos. Devuelve únicamente JSON válido: {"text":"traducción completa en ${lang}"}\n\nTexto:\n${text.slice(0, 1200)}`;
+  const providers = configuredProviders();
+  let lastError: unknown = null;
+  for (const provider of providers) {
+    try {
+      const raw = await PROVIDERS[provider](prompt);
+      const cleaned = raw.replace(/```json/gi, '').replace(/```/g, '').trim();
+      const start = cleaned.indexOf('{'); const end = cleaned.lastIndexOf('}');
+      if (start >= 0 && end > start) {
+        const parsed = JSON.parse(cleaned.slice(start, end + 1));
+        if (typeof parsed.text === 'string' && parsed.text.trim()) return parsed.text.trim().slice(0, 1600);
+      }
+      if (cleaned) return cleaned.slice(0, 1600);
+    } catch (error) { lastError = error; }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Traducción no disponible');
 }
