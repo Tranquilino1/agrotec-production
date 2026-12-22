@@ -110,9 +110,9 @@ const OPENAI_COMPATIBLE: Record<
     endpoint: 'https://api.groq.com/openai/v1/chat/completions',
     apiKeyEnv: 'GROQ_API_KEY',
     modelEnv: 'GROQ_MODEL',
-    defaultModel: 'llama-3.3-70b-versatile',
-    fallbackModels: ['qwen/qwen3.8-27b', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b'],
-    jsonObject: true,
+    defaultModel: 'openai/gpt-oss-120b',
+    fallbackModels: ['qwen/qwen3.8-27b', 'openai/gpt-oss-20b'],
+    jsonObject: false,
   },
   cerebras: {
     endpoint: 'https://api.cerebras.ai/v1/chat/completions',
@@ -319,7 +319,7 @@ function hasCredentials(provider: ProviderName): boolean {
 
 function configuredProviders(): ProviderName[] {
   const requested = (
-    process.env.AI_PROVIDER_ORDER || 'gemini,openrouter,groq,cloudflare,cerebras,sambanova,zai'
+    process.env.AI_PROVIDER_ORDER || 'cloudflare,zai,openrouter,groq,gemini,sambanova,cerebras'
   )
     .split(',')
     .map((value) => value.trim().toLowerCase())
