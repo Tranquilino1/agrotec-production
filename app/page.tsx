@@ -499,7 +499,7 @@ export default function AgrotecPwaApp() {
         ? `• Modo Agroecológico: ${diagnosticResult.treatments?.organic_home?.title || 'Preparado local'}\n• Dosis: ${diagnosticResult.treatments?.organic_home?.dosage_backpack_15L || 'Ver ficha'}\n`
         : `• Materia Activa: ${diagnosticResult.treatments?.chemical_commercial?.active_ingredient || 'Fungicida cúprico'}\n• Dosis Mochila 15L: ${diagnosticResult.treatments?.chemical_commercial?.dosage_backpack_15L || '4 cucharadas soperas (40g)'}\n• Plazo de Carencia: ${diagnosticResult.treatments?.safety?.phi_days || 14} días\n`) +
       `\n` +
-      `📲 *Ficha en línea:* https://agrotec-production.vercel.app\n` +
+      `📲 *Ficha en línea:* https://agrotec.aidage.tech\n` +
       `_¿Confirma este diagnóstico y tratamiento, Ingeniero?_`;
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
   };
@@ -1484,17 +1484,17 @@ export default function AgrotecPwaApp() {
                       Instala Agrotec en tu Teléfono
                     </h2>
                     <p className="text-[11px] text-[#43584A] leading-relaxed">
-                      Android 3.16.21 firmada, instalación directa. En iPhone: versión 3.0.0 con SideStore (sin firma, caduca a los 7 días y se renueva gratis) en <a className="font-bold underline" href="/ios.html">la guía paso a paso</a>. O usa esta web sin instalar nada.
+                      Android 3.16.22 firmada, instalación directa. En iPhone: versión 3.0.0 con SideStore (sin firma, caduca a los 7 días y se renueva gratis) en <a className="font-bold underline" href="/ios.html">la guía paso a paso</a>. O usa esta web sin instalar nada.
                     </p>
 
                     <div className="flex items-center gap-2 pt-1">
                       <a
-                        href="/descargas/Agrotec-3.16.21.apk"
-                        download="Agrotec-3.16.21.apk"
+                        href="/descargas/Agrotec-3.16.22.apk"
+                        download="Agrotec-3.16.22.apk"
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B3D24] hover:bg-[#00732F] text-white font-bold text-xs shadow-lg transition-all active:scale-95"
                       >
                         <Download className="w-3.5 h-3.5" />
-                        Descargar APK 3.16.21 (45,7 MB)
+                        Descargar APK 3.16.22 (45,7 MB)
                       </a>
                       <button
                         onClick={() => setShowQrModal(true)}
@@ -1513,7 +1513,7 @@ export default function AgrotecPwaApp() {
                   >
                     <img 
                       src="/qr-android.svg" 
-                      alt="QR descarga Android 3.16.21" 
+                      alt="QR descarga Android 3.16.22" 
                       className="w-16 h-16 object-contain"
                     />
                     <span className="text-[9px] font-bold text-emerald-950 mt-0.5">Escanear</span>
@@ -1703,10 +1703,10 @@ export default function AgrotecPwaApp() {
         <div className="grid sm:grid-cols-2 gap-4 mt-7">
           <article className="rounded-[26px] bg-[#FFFCF5] border border-[#E4D9C8] p-6 flex flex-col items-center text-center shadow-sm">
             <p className="text-[11px] font-extrabold tracking-[0.18em] uppercase text-[#2E7D4F]">Android · Instalación directa</p>
-            <h4 className="text-2xl font-bold mt-2">Agrotec 3.16.21</h4>
+            <h4 className="text-2xl font-bold mt-2">Agrotec 3.16.22</h4>
             <p className="text-sm text-[#6F6257] mt-1.5">Versión nueva y firmada, lista para instalar. Android 7 o superior · 45,7 MB.</p>
-            <img src="/qr-android.svg" alt="Código QR de descarga directa de Agrotec 3.16.21 para Android" className="w-44 h-44 mt-5 bg-white p-3 rounded-[22px] border-2 border-[#1E5B3A]/25"/>
-            <a href="/descargas/Agrotec-3.16.21.apk" download="Agrotec-3.16.21.apk" className="mt-5 w-full min-h-[52px] inline-flex items-center justify-center gap-2 rounded-[18px] bg-[#1E5B3A] text-white font-bold shadow-lg active:scale-[.98] transition-transform"><Download className="w-5 h-5"/> Descargar APK (45,7 MB)</a>
+            <img src="/qr-android.svg" alt="Código QR de descarga directa de Agrotec 3.16.22 para Android" className="w-44 h-44 mt-5 bg-white p-3 rounded-[22px] border-2 border-[#1E5B3A]/25"/>
+            <a href="/descargas/Agrotec-3.16.22.apk" download="Agrotec-3.16.22.apk" className="mt-5 w-full min-h-[52px] inline-flex items-center justify-center gap-2 rounded-[18px] bg-[#1E5B3A] text-white font-bold shadow-lg active:scale-[.98] transition-transform"><Download className="w-5 h-5"/> Descargar APK (45,7 MB)</a>
           </article>
           <article className="rounded-[26px] bg-[#FFFCF5] border border-[#E4D9C8] p-6 flex flex-col items-center text-center shadow-sm">
             <p className="text-[11px] font-extrabold tracking-[0.18em] uppercase text-[#2E7D4F]">iPhone · Con SideStore</p>
@@ -1730,7 +1730,7 @@ export default function AgrotecPwaApp() {
           </div>
           <nav aria-label="Contacto y redes de AiDA" className="flex flex-wrap items-center gap-2.5">
             <span className="text-xs font-semibold text-[#68796D] mr-1">Una solución de AiDA</span>
-            <a href="https://aidasaas.vercel.app/aida" target="_blank" rel="noopener noreferrer" aria-label="Web de AiDA"
+            <a href="https://aidage.tech/aida" target="_blank" rel="noopener noreferrer" aria-label="Web de AiDA"
               className="inline-flex items-center gap-2 rounded-full ios-glass px-4 py-2.5 text-[13px] font-bold hover:-translate-y-0.5 transition-transform">
               <Globe className="w-4 h-4 text-[#0B6B34]" /> AiDA
             </a>
@@ -1819,16 +1819,16 @@ export default function AgrotecPwaApp() {
 
             <div className="w-full space-y-2 pt-1">
               <a
-                href="/descargas/Agrotec-3.16.21.apk"
-                download="Agrotec-3.16.21.apk"
+                href="/descargas/Agrotec-3.16.22.apk"
+                download="Agrotec-3.16.22.apk"
                 className="w-full py-3 bg-[#0B3D24] hover:bg-[#00732F] text-white font-bold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-1.5"
               >
                 <Download className="w-4 h-4" />
-                Descargar APK 3.16.21 (45,7 MB)
+                Descargar APK 3.16.22 (45,7 MB)
               </a>
 
               <p className="text-[10px] text-[#68796D] font-mono">
-                URL: https://agrotec-production.vercel.app/descargas/Agrotec-3.16.21.apk
+                URL: https://agrotec.aidage.tech/descargas/Agrotec-3.16.22.apk
               </p>
             </div>
           </div>
