@@ -1,0 +1,8 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Volviendo a Agrotec…</title>
+<style>body{margin:0;font-family:system-ui,sans-serif;background:#0B3D24;color:#fff;display:grid;place-items:center;min-height:100vh;text-align:center;padding:24px}a{display:inline-block;margin-top:18px;background:#fff;color:#0B3D24;font-weight:800;padding:14px 22px;border-radius:14px;text-decoration:none}</style></head>
+<body><div><h1>Volviendo a Agrotec…</h1><p>Tu cuenta de Google quedó vinculada. Si la app no se abre sola, toca el botón.</p><a id="open" href="#">Abrir Agrotec</a></div>
+<script>
+var target='agrotec://auth-callback'+window.location.search+window.location.hash;
+document.getElementById('open').href=target;
+window.location.replace(target);
+</script></body></html>

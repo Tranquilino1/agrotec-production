@@ -25,11 +25,16 @@ function rateLimited(ip: string): boolean {
   return recent.length > 30;
 }
 
-async function synthAlvaro(text: string, rate: number): Promise<Buffer> {
+const EDGE_VOICES: Record<string, string> = {
+  es: 'es-ES-AlvaroNeural', fr: 'fr-FR-HenriNeural', en: 'en-GB-RyanNeural',
+  pt: 'pt-PT-DuarteNeural', de: 'de-DE-ConradNeural', ru: 'ru-RU-DmitryNeural',
+  zh: 'zh-CN-YunxiNeural',
+};
+async function synthAlvaro(text: string, rate: number, lang = 'es'): Promise<Buffer> {
   const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
   const tts = new MsEdgeTTS();
   await tts.setMetadata(
-    process.env.EDGE_VOICE || 'es-ES-AlvaroNeural',
+    EDGE_VOICES[lang] || process.env.EDGE_VOICE || 'es-ES-AlvaroNeural',
     OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3,
   );
   const pct = Math.round((rate - 1) * 100);
@@ -50,7 +55,7 @@ async function synthAlvaro(text: string, rate: number): Promise<Buffer> {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { text?: unknown; voice?: unknown; rate?: unknown };
+  let body: { text?: unknown; voice?: unknown; rate?: unknown; lang?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -59,6 +64,7 @@ export async function POST(req: NextRequest) {
   const text = typeof body.text === 'string' ? body.text.replace(/\s+/g, ' ').trim().slice(0, 600) : '';
   const voice = typeof body.voice === 'string' && VOICES.has(body.voice) ? body.voice : 'kokoro';
   const rate = Math.min(1.3, Math.max(0.8, Number(body.rate) || 1));
+  const lang = typeof body.lang === 'string' && EDGE_VOICES[body.lang.slice(0, 2)] ? body.lang.slice(0, 2) : 'es';
   if (!text) return NextResponse.json({ error: 'texto vacío' }, { status: 400 });
 
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
@@ -96,7 +102,7 @@ export async function POST(req: NextRequest) {
 
   if (voice === 'alvaro' && process.env.EDGE_TTS_ENABLED !== '0') {
     try {
-      const audio = await synthAlvaro(text, rate);
+      const audio = await synthAlvaro(text, rate, lang);
       return new NextResponse(new Uint8Array(audio), {
         headers: {
           'Content-Type': 'audio/mpeg',

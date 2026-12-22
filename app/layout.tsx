@@ -91,6 +91,12 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "if(/Android/i.test(navigator.userAgent)&&(location.search.indexOf('code=')>-1||location.hash.indexOf('access_token=')>-1)){location.replace('agrotec://auth-callback'+location.search+location.hash);}",
+          }}
+        />
       </head>
       <body className="bg-[#F6F1E7] antialiased">
         <Splash />
