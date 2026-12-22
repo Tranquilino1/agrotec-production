@@ -8,7 +8,7 @@ final class SpeechService: NSObject, ObservableObject {
     @Published var listening = false
     @Published var speaking = false
     private let synthesizer = AVSpeechSynthesizer()
-    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "es-ES"))
+    private var recognizer: SFSpeechRecognizer?
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private let audioEngine = AVAudioEngine()
@@ -19,20 +19,22 @@ final class SpeechService: NSObject, ObservableObject {
         synthesizer.delegate = self
     }
 
-    func speak(_ text: String, rate: Double) {
+    func speak(_ text: String, rate: Double, locale: String = "es-GQ") {
         stopSpeaking()
         lastText = text
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: "es-ES")
+        utterance.voice = AVSpeechSynthesisVoice(language: locale)
+            ?? AVSpeechSynthesisVoice(language: String(locale.prefix(2)))
         utterance.rate = Float(rate)
         speaking = true
         synthesizer.speak(utterance)
     }
     func pause() { synthesizer.pauseSpeaking(at: .word); speaking = false }
-    func repeatLast(rate: Double) { if !lastText.isEmpty { speak(lastText, rate: rate) } }
+    func repeatLast(rate: Double, locale: String = "es-GQ") { if !lastText.isEmpty { speak(lastText, rate: rate, locale: locale) } }
     func stopSpeaking() { synthesizer.stopSpeaking(at: .immediate); speaking = false }
 
-    func startListening() {
+    func startListening(locale: String = "es-GQ") {
+        recognizer = SFSpeechRecognizer(locale: Locale(identifier: locale))
         SFSpeechRecognizer.requestAuthorization { [weak self] status in
             guard status == .authorized else { return }
             AVAudioSession.sharedInstance().requestRecordPermission { granted in

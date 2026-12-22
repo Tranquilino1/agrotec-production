@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import UIKit
 
@@ -128,8 +129,38 @@ struct ChatMessage: Codable, Identifiable, Hashable {
     var date: Date = Date()
 }
 
+struct AppLanguage: Identifiable, Hashable {
+    let code: String; let name: String; let country: String; let flag: String; let locale: String
+    var id: String { code }
+    static let all = [
+        AppLanguage(code: "es", name: "Español", country: "Guinea Ecuatorial", flag: "🇬🇶", locale: "es-GQ"),
+        AppLanguage(code: "fr", name: "Français", country: "Gabon", flag: "🇬🇦", locale: "fr-GA"),
+        AppLanguage(code: "en", name: "English", country: "United Kingdom", flag: "🇬🇧", locale: "en-GB"),
+        AppLanguage(code: "pt", name: "Português", country: "Portugal", flag: "🇵🇹", locale: "pt-PT"),
+        AppLanguage(code: "de", name: "Deutsch", country: "Deutschland", flag: "🇩🇪", locale: "de-DE"),
+        AppLanguage(code: "ru", name: "Русский", country: "Россия", flag: "🇷🇺", locale: "ru-RU"),
+        AppLanguage(code: "zh", name: "中文", country: "中国", flag: "🇨🇳", locale: "zh-CN"),
+    ]
+}
+
 @MainActor
-final class AppState: ObservableObject {
+final class AppState: NSObject, ObservableObject, CLLocationManagerDelegate {
+    @Published var language: String {
+        didSet { UserDefaults.standard.set(language, forKey: "appLanguage") }
+    }
+    var lang: AppLanguage { AppLanguage.all.first { $0.code == language } ?? AppLanguage.all[0] }
+    @Published var placeName: String {
+        didSet { UserDefaults.standard.set(placeName, forKey: "placeName") }
+    }
+    @Published var placeDetail: String {
+        didSet { UserDefaults.standard.set(placeDetail, forKey: "placeDetail") }
+    }
+    @Published var weatherText: String = "--°"
+    @Published var weatherIcon: String = "cloud.sun.fill"
+    private let locationManager = CLLocationManager()
+    var displayPlace: String { placeName.isEmpty ? province : placeName }
+    var displayDetail: String { placeDetail.isEmpty ? "Guinea Ecuatorial" : placeDetail }
+
     @Published var province: String {
         didSet { UserDefaults.standard.set(province, forKey: "province") }
     }
@@ -144,7 +175,10 @@ final class AppState: ObservableObject {
 
     static let provinces = ["Bioko Norte", "Bioko Sur", "Litoral", "Centro Sur", "Kié-Ntem", "Wele-Nzas", "Djibloho", "Annobón"]
 
-    init() {
+    override init() {
+        language = UserDefaults.standard.string(forKey: "appLanguage") ?? "es"
+        placeName = UserDefaults.standard.string(forKey: "placeName") ?? ""
+        placeDetail = UserDefaults.standard.string(forKey: "placeDetail") ?? ""
         province = UserDefaults.standard.string(forKey: "province") ?? "Bioko Norte"
         voiceEnabled = UserDefaults.standard.object(forKey: "voiceEnabled") as? Bool ?? true
         let rate = UserDefaults.standard.double(forKey: "voiceRate")
@@ -156,6 +190,64 @@ final class AppState: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: "chat"),
            let decoded = try? JSONDecoder().decode([ChatMessage].self, from: data) {
             chat = decoded
+        }
+        super.init()
+        locationManager.delegate = self
+        locationManager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+    }
+
+    // Primera instalación/inicio: pedir ubicación y mostrar lugar + clima reales.
+    func requestLocation() {
+        switch locationManager.authorizationStatus {
+        case .notDetermined: locationManager.requestWhenInUseAuthorization()
+        case .authorizedWhenInUse, .authorizedAlways: locationManager.requestLocation()
+        default: Task { await refreshWeather() }
+        }
+    }
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor in
+            if manager.authorizationStatus == .authorizedWhenInUse
+                || manager.authorizationStatus == .authorizedAlways {
+                manager.requestLocation()
+            }
+        }
+    }
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let loc = locations.last else { return }
+        Task { @MainActor in
+            UserDefaults.standard.set(loc.coordinate.latitude, forKey: "locLat")
+            UserDefaults.standard.set(loc.coordinate.longitude, forKey: "locLon")
+            let geocoder = CLGeocoder()
+            if let place = try? await geocoder.reverseGeocodeLocation(loc).first {
+                if let name = place.locality ?? place.subAdministrativeArea ?? place.administrativeArea {
+                    placeName = name
+                }
+                let detail = [place.administrativeArea, place.country]
+                    .compactMap { $0 }.filter { $0 != placeName }.joined(separator: " · ")
+                if !detail.isEmpty { placeDetail = detail }
+                if let admin = place.administrativeArea,
+                   let match = Self.provinces.first(where: {
+                       admin.localizedCaseInsensitiveContains($0) || $0.localizedCaseInsensitiveContains(admin)
+                   }) { province = match }
+            }
+            await refreshWeather()
+        }
+    }
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        Task { @MainActor in await refreshWeather() }
+    }
+    func refreshWeather() async {
+        let lat = UserDefaults.standard.double(forKey: "locLat")
+        let lon = UserDefaults.standard.double(forKey: "locLon")
+        let coords: (Double, Double) = (lat == 0 && lon == 0)
+            ? (["Bioko Norte": (3.75, 8.78), "Bioko Sur": (3.45, 8.55), "Litoral": (1.86, 9.77),
+                "Centro Sur": (1.45, 10.57), "Kié-Ntem": (2.15, 11.33), "Wele-Nzas": (1.63, 11.32),
+                "Djibloho": (1.60, 10.85), "Annobón": (-1.42, 5.62)][province] ?? (3.75, 8.78))
+            : (lat, lon)
+        if let w = try? await AgrotecAPI.weather(lat: coords.0, lon: coords.1) {
+            weatherText = "\(Int(w.temp.rounded()))°"
+            weatherIcon = w.code <= 1 ? "sun.max.fill" : w.code == 2 ? "cloud.sun.fill"
+                : w.code >= 51 ? "cloud.rain.fill" : "cloud.fill"
         }
     }
 

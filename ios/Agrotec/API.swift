@@ -51,7 +51,7 @@ enum AgrotecAPI {
         request.httpMethod = "POST"
         request.timeoutInterval = 210
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        request.setValue("Agrotec-iOS/3.0.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("Agrotec-iOS/3.16.18", forHTTPHeaderField: "User-Agent")
         request.httpBody = body
         let (data, response) = try await URLSession.shared.data(for: request)
         let decoded = try? JSONDecoder().decode(DiagnoseResponse.self, from: data)
@@ -62,11 +62,12 @@ enum AgrotecAPI {
         return diagnosis
     }
 
-    static func ask(question: String, province: String, diagnosis: Diagnosis?, history: [ChatMessage]) async throws -> (String, [String]) {
+    static func ask(question: String, province: String, language: String = "es", diagnosis: Diagnosis?, history: [ChatMessage]) async throws -> (String, [String]) {
         var payload: [String: Any] = [
             "question": question,
             "province": province,
             "client_id": "ios-\(deviceID)",
+            "language": language,
             "history": history.suffix(10).map { ["role": $0.role, "content": $0.content] }
         ]
         if let diagnosis {
@@ -82,7 +83,7 @@ enum AgrotecAPI {
         request.httpMethod = "POST"
         request.timeoutInterval = 150
         request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
-        request.setValue("Agrotec-iOS/3.0.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("Agrotec-iOS/3.16.18", forHTTPHeaderField: "User-Agent")
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
         let (data, response) = try await URLSession.shared.data(for: request)
         let decoded = try? JSONDecoder().decode(AssistantResponse.self, from: data)
@@ -91,6 +92,31 @@ enum AgrotecAPI {
             throw APIError.message(decoded?.error ?? "La asistente no está disponible ahora mismo.")
         }
         return (answer, decoded?.suggestedQuestions ?? [])
+    }
+}
+
+extension AgrotecAPI {
+    private struct TranslateResponse: Decodable { let text: String? }
+    static func translate(_ text: String, lang: String) async -> String {
+        if lang == "es" || text.isEmpty { return text }
+        var request = URLRequest(url: baseURL.appendingPathComponent("api/translate"))
+        request.httpMethod = "POST"; request.timeoutInterval = 60
+        request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["text": text, "lang": lang])
+        guard let (data, _) = try? await URLSession.shared.data(for: request),
+              let decoded = try? JSONDecoder().decode(TranslateResponse.self, from: data),
+              let out = decoded.text, !out.isEmpty else { return text }
+        return out
+    }
+    private struct WeatherResponse: Decodable {
+        struct Current: Decodable { let temperature_2m: Double; let weather_code: Int }
+        let current: Current
+    }
+    static func weather(lat: Double, lon: Double) async throws -> (temp: Double, code: Int) {
+        let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=\(lat)&longitude=\(lon)&current=temperature_2m,weather_code&timezone=Africa%2FMalabo")!
+        let (data, _) = try await URLSession.shared.data(from: url)
+        let decoded = try JSONDecoder().decode(WeatherResponse.self, from: data)
+        return (decoded.current.temperature_2m, decoded.current.weather_code)
     }
 }
 

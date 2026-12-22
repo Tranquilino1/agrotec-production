@@ -26,6 +26,8 @@
 	<string>Agrotec usa el micrófono para que puedas preguntar a la asistente por voz.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Agrotec convierte tu voz en texto para consultar a la asistente agrícola.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Agrotec usa tu ubicación para mostrar tu lugar real en el panel y el clima de donde estás.</string>
 	<key>UILaunchStoryboardName</key>
 	<string></string>
 	<key>UIApplicationSceneManifest</key>

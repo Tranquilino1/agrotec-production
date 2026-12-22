@@ -76,6 +76,7 @@ struct ContentView: View {
     @State private var tab = 0
     @State private var scanMode: ScanMode = .diagnose
     @State private var showAssistant = false
+    @State private var showLanguage = UserDefaults.standard.string(forKey: "appLanguage") == nil
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     var body: some View {
@@ -95,6 +96,10 @@ struct ContentView: View {
         }
         .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.85), value: tab)
         .sheet(isPresented: $showAssistant) { AssistantView() }
+        .sheet(isPresented: $showLanguage) {
+            LanguagePickerView { showLanguage = false; state.requestLocation() }
+        }
+        .onAppear { if !showLanguage { state.requestLocation() } }
     }
 
     private var floatingNav: some View {
@@ -137,6 +142,32 @@ struct ContentView: View {
     }
 }
 
+struct LanguagePickerView: View {
+    @EnvironmentObject var state: AppState
+    var done: () -> Void
+    var body: some View {
+        NavigationStack {
+            List(AppLanguage.all) { lang in
+                Button {
+                    state.language = lang.code; done()
+                } label: {
+                    HStack(spacing: 14) {
+                        Text(lang.flag).font(.largeTitle)
+                        VStack(alignment: .leading) {
+                            Text(lang.name).font(.headline)
+                            Text(lang.country).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if state.language == lang.code {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.forest)
+                        }
+                    }
+                }.buttonStyle(.plain)
+            }.navigationTitle("Elige tu idioma")
+        }
+    }
+}
+
 struct HomeView: View {
     @EnvironmentObject var state: AppState
     @Binding var tab: Int
@@ -157,10 +188,18 @@ struct HomeView: View {
                             LogoView(size: 48)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Agrotec").font(.title.bold()).foregroundStyle(.white)
-                                Text("Guinea Ecuatorial · \(state.province)")
+                                Text("\(state.displayPlace) · \(state.displayDetail)")
                                     .font(.caption.bold()).foregroundStyle(.white.opacity(0.85))
                             }
                             Spacer()
+                            Button { state.requestLocation() } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: state.weatherIcon)
+                                    Text(state.weatherText).bold()
+                                }.foregroundStyle(.white)
+                                    .padding(.horizontal, 12).padding(.vertical, 8)
+                                    .background(.ultraThinMaterial, in: Capsule())
+                            }.buttonStyle(.plain)
                             FloatingLeaf().scaleEffect(0.62).frame(width: 58, height: 58)
                         }
                         Text("¿Qué le pasa\na tu planta?")
@@ -521,6 +560,8 @@ struct ResultView: View {
     @StateObject private var speech = SpeechService()
     @State var record: DiagnosisRecord
     @State private var showAssistant = false
+    @State private var translated: [String: String] = [:]
+    func tr(_ s: String) -> String { translated[s] ?? s }
     var diagnosis: Diagnosis { record.diagnosis }
     var body: some View {
         ScrollView {
@@ -534,7 +575,7 @@ struct ResultView: View {
                     LinearGradient(colors: [.clear, .deepForest.opacity(0.85)],
                                    startPoint: .center, endPoint: .bottom)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(diagnosis.conditionDetected ?? "Diagnóstico")
+                        Text(tr(diagnosis.conditionDetected ?? "Diagnóstico"))
                             .font(.system(size: 34, weight: .heavy, design: .serif)).foregroundStyle(.white)
                         Text("\(diagnosis.cropDetected ?? "Cultivo") · \(record.province) · Severidad \(diagnosis.severityLabel)")
                             .font(.subheadline.bold()).foregroundStyle(.white.opacity(0.9))
@@ -557,7 +598,7 @@ struct ResultView: View {
                     .background(.white, in: RoundedRectangle(cornerRadius: 20))
                     .shadow(color: .black.opacity(0.08), radius: 10, y: 5)
                 }
-                if let description = diagnosis.description { section("Qué está pasando", description) }
+                if let description = diagnosis.description { section("Qué está pasando", tr(description)) }
                 if let symptoms = diagnosis.symptoms, !symptoms.isEmpty {
                     section("Síntomas visibles", symptoms.map { "• \($0)" }.joined(separator: "\n"))
                 }
@@ -579,9 +620,9 @@ struct ResultView: View {
                 }
                 section("Seguimiento", "Día 7: revisa la planta y compara síntomas.\nDía 14: vuelve a escanear para medir la evolución.")
                 HStack {
-                    Button { speech.speak(spokenText, rate: state.voiceRate) } label: { Label("Escuchar", systemImage: "speaker.wave.2.fill") }
+                    Button { speech.speak(tr(spokenText), rate: state.voiceRate, locale: state.lang.locale) } label: { Label("Escuchar", systemImage: "speaker.wave.2.fill") }
                     Button { speech.pause() } label: { Label("Pausar", systemImage: "pause.fill") }
-                    Button { speech.repeatLast(rate: state.voiceRate) } label: { Label("Repetir", systemImage: "arrow.counterclockwise") }
+                    Button { speech.repeatLast(rate: state.voiceRate, locale: state.lang.locale) } label: { Label("Repetir", systemImage: "arrow.counterclockwise") }
                 }.buttonStyle(.bordered)
                 Button(record.applied ? "Tratamiento aplicado ✓" : "Marcar tratamiento aplicado") {
                     record.applied.toggle()
@@ -603,7 +644,19 @@ struct ResultView: View {
         }.background(Color.cream)
         .navigationTitle("Resultado")
         .sheet(isPresented: $showAssistant) { AssistantView(diagnosis: diagnosis) }
-        .onAppear { if state.voiceEnabled { speech.speak(spokenText, rate: state.voiceRate) } }
+        .onAppear {
+            Task {
+                let lang = state.language
+                var map: [String: String] = [:]
+                for s in [diagnosis.conditionDetected, diagnosis.description].compactMap({ $0 }) {
+                    map[s] = await AgrotecAPI.translate(s, lang: lang)
+                }
+                translated = map
+                if state.voiceEnabled {
+                    speech.speak(tr(spokenText), rate: state.voiceRate, locale: state.lang.locale)
+                }
+            }
+        }
         .onDisappear { speech.stopSpeaking() }
     }
     private var spokenText: String {
@@ -691,8 +744,20 @@ struct ProfileView: View {
             Form {
                 Section {
                     HStack { LogoView(); VStack(alignment: .leading) {
-                        Text("Agrotec").font(.title2.bold()); Text("Versión 3.0.0").foregroundStyle(.secondary)
+                        Text("Agrotec").font(.title2.bold()); Text("Versión 3.16.18").foregroundStyle(.secondary)
                     } }
+                }
+                Section("Idioma / Language") {
+                    Picker("Idioma", selection: $state.language) {
+                        ForEach(AppLanguage.all) { lang in
+                            Text("\(lang.flag) \(lang.name) · \(lang.country)").tag(lang.code)
+                        }
+                    }
+                }
+                Section("Ubicación y clima") {
+                    Text("\(state.displayPlace) · \(state.displayDetail)")
+                    HStack { Image(systemName: state.weatherIcon); Text(state.weatherText) }
+                    Button("Usar mi ubicación real") { state.requestLocation() }
                 }
                 Section("Provincia") {
                     Picker("Provincia", selection: $state.province) {
@@ -702,7 +767,13 @@ struct ProfileView: View {
                 Section("Lectura por voz") {
                     Toggle("Leer diagnósticos", isOn: $state.voiceEnabled)
                     Slider(value: $state.voiceRate, in: 0.35...0.65) { Text("Velocidad") }
-                    Button("Probar voz") { speech.speak("Hola, soy tu asistente agrícola de Agrotec.", rate: state.voiceRate) }
+                    Button("Probar voz") {
+                        Task {
+                            let text = await AgrotecAPI.translate(
+                                "Hola, soy tu asistente agrícola de Agrotec.", lang: state.language)
+                            speech.speak(text, rate: state.voiceRate, locale: state.lang.locale)
+                        }
+                    }
                 }
                 Section("Cultivos") {
                     ForEach(crops, id: \.self) { crop in
@@ -751,7 +822,7 @@ struct AssistantView: View {
                                         if message.role != "user" {
                                             HStack {
                                                 Button { UIPasteboard.general.string = message.content } label: { Image(systemName: "doc.on.doc") }
-                                                Button { speech.speak(message.content, rate: state.voiceRate) } label: { Image(systemName: "speaker.wave.2.fill") }
+                                                Button { speech.speak(message.content, rate: state.voiceRate, locale: state.lang.locale) } label: { Image(systemName: "speaker.wave.2.fill") }
                                                 Button { speech.pause() } label: { Image(systemName: "pause.fill") }
                                             }.font(.caption)
                                         }
@@ -782,7 +853,7 @@ struct AssistantView: View {
                 HStack(spacing: 10) {
                     Button {
                         if speech.listening { speech.stopListening(); input = speech.transcript }
-                        else { speech.startListening() }
+                        else { speech.startListening(locale: state.lang.locale) }
                     } label: {
                         Image(systemName: speech.listening ? "stop.circle.fill" : "mic.fill")
                             .font(.title3).padding(12).background(speech.listening ? .red : Color.forest)
@@ -817,10 +888,10 @@ struct AssistantView: View {
         Task {
             do {
                 let (answer, newSuggestions) = try await AgrotecAPI.ask(
-                    question: question, province: state.province, diagnosis: diagnosis, history: history)
+                    question: question, province: state.province, language: state.language, diagnosis: diagnosis, history: history)
                 state.chat.append(ChatMessage(role: "assistant", content: answer))
                 if !newSuggestions.isEmpty { suggestions = newSuggestions }
-                if state.voiceEnabled { speech.speak(answer, rate: state.voiceRate) }
+                if state.voiceEnabled { speech.speak(answer, rate: state.voiceRate, locale: state.lang.locale) }
             } catch {
                 state.chat.append(ChatMessage(role: "assistant",
                     content: "No pude responder ahora mismo. Revisa tu conexión y vuelve a intentarlo."))
