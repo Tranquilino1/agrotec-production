@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { executeTurso } from '@/lib/turso';
 import { getServiceSupabase } from '@/lib/supabase';
 import { clientIp, rateLimit, tooMany } from '@/lib/security';
+import { emitRegistro, emitSuscripcion } from '@/lib/crm-emitter';
 
 export async function POST(req: NextRequest) {
   try {
@@ -74,6 +75,7 @@ export async function POST(req: NextRequest) {
          VALUES (?, ?, ?, 'Litoral', 1, 'premium', datetime('now', '+' || ? || ' days'));`,
         [newUserId, cleanPhone, 'Productor Agrícola', durationDays]
       );
+      emitRegistro({ profileId: newUserId, phone: cleanPhone, plan: 'premium' });
     }
 
     // 4. Sincronización secundaria en Supabase (Respaldo no bloqueante)
@@ -87,6 +89,8 @@ export async function POST(req: NextRequest) {
     } catch (e) {
       // Ignorar fallas secundarias de Supabase
     }
+
+    emitSuscripcion({ phone: cleanPhone, activationCode: cleanCode, plan: 'premium' });
 
     return NextResponse.json({
       success: true,

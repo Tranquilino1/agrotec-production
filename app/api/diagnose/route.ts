@@ -5,6 +5,7 @@ import { diagnoseWithFreeProviders } from '@/lib/ai-diagnosis';
 import { diagnoseWithLocalModel, LOCAL_MODEL_NAME } from '@/lib/local-diagnosis';
 import { clientIp, rateLimit, tooMany, sanitizeDiagnosis } from '@/lib/security';
 import { recordUsage } from '@/lib/usage';
+import { emitDiagnostico, emitRegistro } from '@/lib/crm-emitter';
 import sharp from 'sharp';
 
 export async function POST(req: NextRequest) {
@@ -61,6 +62,8 @@ export async function POST(req: NextRequest) {
              VALUES (?, ?, 'Agricultor GE', ?, 5, 0);`,
             [newId, cleanPhone, safeProvince]
           );
+          emitRegistro({ profileId: newId, phone: isPhone ? cleanPhone : null,
+                         ciudad: safeProvince, plan: 'gratuito' });
         }
       } catch (dbErr) {
         console.warn('[Turso Profile Query Warning]:', dbErr);
@@ -196,6 +199,7 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
     }
     diagnosticResult = sanitized;
 
+    let diagnosisSaved = false;
     // 5. Guardar diagnóstico en TURSO (las demos no se guardan ni alertan) (Base de datos primaria de 9 GB)
     const diagnosisId = crypto.randomUUID();
     if (!isDemo) try {
@@ -221,6 +225,7 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
           safeProvince
         ]
       );
+      diagnosisSaved = true;
 
       // Descontar escaneo solo si no es demo y no tiene suscripción activa
       if (!isDemo && !isSubscribed && !usedLocalModel && freeLeft > 0) {
@@ -264,6 +269,18 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
     }
 
     if (!usedLocalModel) await recordUsage('diagnose');
+    // CRM AiDA: solo diagnóstico guardado y con identidad real (no invitado/demo)
+    if (!isDemo && diagnosisSaved && isPhone) {
+      emitDiagnostico({
+        diagnosisId, phone: cleanPhone,
+        cultivo: diagnosticResult.crop_detected,
+        condicion: diagnosticResult.condition_detected,
+        confianza: diagnosticResult.confidence,
+        severidad: diagnosticResult.severity_level || diagnosticResult.severity,
+        ciudad: safeProvince, // provincia, nunca GPS ni dirección
+        plan: isSubscribed ? 'premium' : 'gratuito',
+      });
+    }
     return NextResponse.json({
       success: true,
       data: diagnosticResult,
