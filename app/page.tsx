@@ -1697,6 +1697,33 @@ export default function AgrotecPwaApp() {
         </div>
       </section>
 
+      {/* ================= PANTALLAS REALES DE LA APP ================= */}
+      <section className="w-full max-w-7xl px-4 sm:px-6 lg:px-8 mt-16 lg:mt-24" aria-label="Pantallas de Agrotec 3.16.22">
+        <div className="flex items-end justify-between gap-6 flex-wrap">
+          <h3 className="font-display font-semibold text-3xl sm:text-5xl tracking-tight">Así se ve Agrotec, <em className="italic text-[#0B6B34]">en tu teléfono.</em></h3>
+          <p className="text-sm text-[#68796D] max-w-sm leading-relaxed">Pantallas de la versión 3.16.22 con sus iconos, colores y fotos reales de cultivos de Guinea Ecuatorial.</p>
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mt-8">
+          {[
+            { src: '/pantallas/inicio.webp', t: 'Inicio', d: 'Cultivos, clima y alertas en una pantalla limpia.', alt: 'Pantalla de inicio de Agrotec 3.16.22 con foto real de cacao y dock de navegación' },
+            { src: '/pantallas/escanear.webp', t: 'Escanear', d: 'Cámara con encuadre para centrar la hoja enferma.', alt: 'Pantalla de escaneo de Agrotec 3.16.22 con cámara y esquinas de encuadre' },
+            { src: '/pantallas/diagnostico.webp', t: 'Diagnóstico', d: 'Enfermedad probable, alerta por color y voz en tu idioma.', alt: 'Pantalla de diagnóstico de Agrotec 3.16.22 con mazorca de cacao enferma real' },
+            { src: '/pantallas/agronomo.webp', t: 'Agrónomo IA', d: 'Foto, texto o nota de voz con un solo botón de enviar.', alt: 'Pantalla del Agrónomo IA de Agrotec 3.16.22 con foto real de mango' },
+          ].map((p) => (
+            <figure key={p.src} className="flex flex-col items-center">
+              <div className="relative w-full max-w-[300px] rounded-[38px] bg-[#101410] p-2 shadow-2xl shadow-[#0B3D24]/35 ring-1 ring-black/40">
+                <span className="absolute left-1/2 top-[14px] z-10 h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-[#101410]/90 ring-2 ring-white/25" aria-hidden="true" />
+                <img src={p.src} alt={p.alt} width={720} height={900} loading="lazy" decoding="async" className="block w-full h-auto rounded-[30px]" />
+              </div>
+              <figcaption className="mt-4 text-center max-w-[300px]">
+                <span className="block font-bold text-[15px]">{p.t}</span>
+                <span className="block text-[13px] text-[#68796D] leading-relaxed mt-1">{p.d}</span>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+
       <section id="descargar" className="w-full max-w-7xl px-4 sm:px-6 lg:px-8 mt-14" aria-label="Descargar Agrotec">
         <h3 className="font-display font-semibold text-3xl sm:text-5xl tracking-tight">Llévala a la finca</h3>
         <p className="text-sm sm:text-base text-[#6F6257] mt-3 max-w-2xl leading-relaxed">Descarga Agrotec en tu teléfono. Escanea el código QR con la cámara o toca el botón desde el móvil. Android instala directo; en iPhone te guiamos paso a paso con SideStore, sin pagar nada.</p>

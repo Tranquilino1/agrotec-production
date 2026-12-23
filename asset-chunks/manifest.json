@@ -153,5 +153,25 @@
     "prefix": "asset-30.b64.",
     "out": "public/fonts/plus-jakarta-sans-latin-800-normal.woff2",
     "sha256": "5f301a8ef9c266c8b596e6793d3cc826daeff9849c5af035f5386439137955ad"
+  },
+  {
+    "prefix": "asset-31.b64.",
+    "out": "public/pantallas/inicio.webp",
+    "sha256": "b526d35424d932c3f9452763e0a63b8cec6fee69b56ab4a1f4f7faf2d8cc44b5"
+  },
+  {
+    "prefix": "asset-32.b64.",
+    "out": "public/pantallas/escanear.webp",
+    "sha256": "b18c8967fdf45cfc4e1874167de5ae8ac78020453c935cb61d2a9bb7cc069b62"
+  },
+  {
+    "prefix": "asset-33.b64.",
+    "out": "public/pantallas/diagnostico.webp",
+    "sha256": "727681c56066d866de78b85910f5ed332241573d17d0b2f8559a2290a1ab1e09"
+  },
+  {
+    "prefix": "asset-34.b64.",
+    "out": "public/pantallas/agronomo.webp",
+    "sha256": "e7917af4bf12e233dab4663c49a90bee32e750af0ee3508396aa7a14fcd5959d"
   }
 ]
