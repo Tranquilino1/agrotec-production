@@ -222,7 +222,7 @@ async function callOpenAiCompatible(
   if (provider === 'openrouter') {
     payload.provider = { data_collection: 'deny' };
   } else if (provider === 'groq') {
-    payload.reasoning_effort = 'none';
+    payload.reasoning_effort = 'low';
   }
 
   const json = await fetchJson(config.endpoint, {
@@ -419,7 +419,7 @@ export async function diagnoseWithFreeProviders(
       { ...input, prompt: input.speciesPrompt, mode: 'species', maxTokens: 500 },
       attempts,
       first.provider,
-      3,
+      6,
     );
     if (second) {
       secondLook = { data: second.data, provider: second.provider, model: second.model };
