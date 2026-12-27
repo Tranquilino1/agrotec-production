@@ -1,4 +1,4 @@
-import { extractCropCandidates, GATE_THRESHOLDS } from './diagnosis-gate';
+import { extractCropCandidates, GATE_THRESHOLDS, sameSpecies } from './diagnosis-gate';
 
 type DiagnosisInput = {
   prompt: string;
@@ -12,6 +12,8 @@ type DiagnosisInput = {
   speciesPrompt?: string;
   base64Image: string;
   mimeType: string;
+  /** Órgano declarado por el agricultor: fruit/leaf/stem/plant/unknown. */
+  organ?: string;
 };
 
 export type DiagnosisAttempt = {
@@ -462,6 +464,101 @@ function wouldCloseSpecies(data: any): boolean {
   );
 }
 
+/**
+ * Pl@ntNet: motor especializado de especie, PRIMERA mirada prioritaria
+ * (decisión de Aris 2026-12-27: si es la más efectiva, manda ella; sin
+ * cuota, rotan los demás proveedores por prioridad/veracidad).
+ * Solo identifica especie: enfermedad y tratamiento siguen viniendo de
+ * la cascada IA y pasando la compuerta. La clave vive solo en
+ * PLANTNET_API_KEY del servidor y viaja como query param exigido por
+ * Pl@ntNet; nunca se registra en logs ni en intentos.
+ */
+export type PlantNetResult = {
+  candidates: { crop: string; probability: number }[];
+  scientificName: string | null;
+  organ: string;
+};
+
+const PLANTNET_ORGANS: Record<string, string> = {
+  fruit: 'fruit',
+  leaf: 'leaf',
+  flower: 'flower',
+  stem: 'bark',
+  plant: 'auto',
+  unknown: 'auto',
+};
+
+async function callPlantNet(input: DiagnosisInput): Promise<PlantNetResult> {
+  const apiKey = cleanKey(process.env.PLANTNET_API_KEY);
+  if (!apiKey) throw new Error('Falta PLANTNET_API_KEY');
+  const organ = PLANTNET_ORGANS[input.organ || 'unknown'] || 'auto';
+  const form = new FormData();
+  const bytes = Buffer.from(input.base64Image, 'base64');
+  form.append(
+    'images',
+    new Blob([bytes], { type: input.mimeType === 'image/png' ? 'image/png' : 'image/jpeg' }),
+    input.mimeType === 'image/png' ? 'planta.png' : 'planta.jpg',
+  );
+  form.append('organs', organ);
+  const project = (process.env.PLANTNET_PROJECT || 'all').trim() || 'all';
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
+  try {
+    const response = await fetch(
+      `https://my-api.plantnet.org/v2/identify/${encodeURIComponent(project)}?api-key=${encodeURIComponent(apiKey)}&lang=es`,
+      { method: 'POST', body: form, signal: controller.signal },
+    );
+    const body = await response.text();
+    let json: any = null;
+    try { json = body ? JSON.parse(body) : null; } catch { json = null; }
+    if (!response.ok) {
+      // 429 = cuota diaria agotada; 404 = imagen rechazada como no-planta.
+      // Ambos rotan a la cascada sin cerrar nada.
+      const error = new Error(
+        response.status === 429
+          ? 'Pl@ntNet sin cuota (429)'
+          : response.status === 404
+            ? 'Pl@ntNet rechazó la imagen como no-planta (404)'
+            : `Pl@ntNet HTTP ${response.status}`,
+      ) as Error & { status?: number };
+      error.status = response.status;
+      throw error;
+    }
+    const results = Array.isArray(json?.results) ? json.results : [];
+    const candidates = results
+      .slice(0, 3)
+      .map((r: any) => {
+        const scientific = r?.species?.scientificNameWithoutAuthor || r?.species?.scientificName || '';
+        const common = Array.isArray(r?.species?.commonNames) ? r.species.commonNames[0] : '';
+        return {
+          crop: String(common || scientific || '').trim(),
+          scientific: String(scientific || '').trim() || null,
+          probability: Math.min(0.98, Math.max(0, Number(r?.score) || 0)),
+        };
+      })
+      .filter((c: any) => c.crop && c.probability > 0);
+    if (candidates.length === 0) throw new Error('Pl@ntNet sin candidatos');
+    return {
+      candidates: candidates.map(({ crop, probability }: any) => ({ crop, probability })),
+      scientificName: candidates[0].scientific,
+      organ,
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function plantNetSpeciesData(pn: PlantNetResult, part: string): any {
+  return {
+    is_plant: true,
+    plant_part_visible: part === 'bark' ? 'stem' : part === 'auto' ? 'unknown' : part,
+    image_quality: 'ok',
+    crop_candidates: pn.candidates,
+    crop_detected:
+      pn.candidates[0].probability >= GATE_THRESHOLDS.species ? pn.candidates[0].crop : null,
+  };
+}
+
 export async function diagnoseWithFreeProviders(
   input: DiagnosisInput,
 ): Promise<DiagnosisProviderResult> {
@@ -473,6 +570,28 @@ export async function diagnoseWithFreeProviders(
   }
 
   const attempts: DiagnosisAttempt[] = [];
+
+  // 1) Pl@ntNet primero (prioridad de especie). Si no hay clave, sin
+  // cuota (429), rechaza no-planta (404) o falla, se registra el intento
+  // y rota la cascada por prioridad/veracidad como hasta ahora.
+  let plantNet: PlantNetResult | null = null;
+  if (cleanKey(process.env.PLANTNET_API_KEY)) {
+    try {
+      plantNet = await callPlantNet(input);
+      attempts.push({ provider: 'plantnet', model: 'plantnet-identify', ok: true });
+    } catch (error: any) {
+      attempts.push({
+        provider: 'plantnet', model: 'plantnet-identify', ok: false,
+        status: error?.status,
+        error: String(error?.message || error).slice(0, 200),
+      });
+      console.warn('[Agrotec AI] Pl@ntNet no disponible; rota cascada', {
+        status: error?.status,
+      });
+    }
+  }
+
+  // 2) Cascada IA: enfermedad, calidad, is_plant y tratamiento.
   const first = await runCascade(providers, { ...input, mode: 'diagnosis' }, attempts);
   if (!first) {
     const summary = attempts
@@ -481,11 +600,67 @@ export async function diagnoseWithFreeProviders(
     throw new Error(`Todos los proveedores gratuitos fallaron o agotaron cuota: ${summary}`);
   }
 
+  let secondLook: SecondLookResult | null = null;
+  let secondLookStatus: DiagnosisProviderResult['secondLookStatus'] = 'not_needed';
+
+  // 3) Fusión Pl@ntNet prioritaria: si Pl@ntNet cierra especie con alta
+  // confianza y margen, su especie manda sobre la cascada salvo
+  // contradicción fuerte (cascada también >= umbral con otra especie):
+  // ahí la compuerta se abstiene por discrepancia. Enfermedad y dosis
+  // siguen saliendo de la cascada y de los umbrales de la compuerta.
+  if (plantNet && first.data?.is_plant === true && first.data?.image_quality === 'ok') {
+    const pnTop = plantNet.candidates[0];
+    const pnMargin = pnTop.probability - (plantNet.candidates[1]?.probability ?? 0);
+    const cascadeCandidates = extractCropCandidates(first.data);
+    const cascadeTop = cascadeCandidates[0];
+    const strongContradiction =
+      cascadeTop &&
+      cascadeTop.probability >= GATE_THRESHOLDS.species &&
+      !sameSpecies(cascadeTop.crop, pnTop.crop);
+    const part = first.data.plant_part_visible || 'unknown';
+    if (pnTop.probability >= GATE_THRESHOLDS.species && pnMargin >= GATE_THRESHOLDS.speciesMargin) {
+      const cascadeSpeciesData = {
+        is_plant: true,
+        plant_part_visible: part,
+        image_quality: 'ok',
+        crop_candidates: cascadeCandidates,
+        crop_detected: cascadeTop?.crop ?? null,
+      };
+      first.data = {
+        ...first.data,
+        crop_candidates: plantNet.candidates,
+        crop_detected: pnTop.crop,
+        scientific_name: plantNet.scientificName || first.data.scientific_name || null,
+      };
+      // Segunda mirada para la compuerta: si la cascada contradice fuerte,
+      // su especie discrepa y hay abstención; si acuerda o duda, Pl@ntNet
+      // confirma su propia especie prioritaria.
+      secondLook = strongContradiction
+        ? { data: cascadeSpeciesData, provider: first.provider, model: first.model }
+        : { data: plantNetSpeciesData(plantNet, part), provider: 'plantnet', model: 'plantnet-identify' };
+      secondLookStatus = 'completed';
+      return { ...first, attempts, secondLook, secondLookStatus };
+    }
+    // Pl@ntNet no cierra solo: si la cascada cerraría y Pl@ntNet acuerda
+    // en el candidato principal, Pl@ntNet confirma como segunda mirada
+    // prioritaria sin gastar otro proveedor. Si discrepa con score
+    // relevante, también manda su discrepancia a la compuerta.
+    if (wouldCloseSpecies(first.data) && cascadeTop) {
+      if (sameSpecies(pnTop.crop, cascadeTop.crop) || pnTop.probability >= 0.5) {
+        secondLook = {
+          data: plantNetSpeciesData(plantNet, part),
+          provider: 'plantnet',
+          model: 'plantnet-identify',
+        };
+        secondLookStatus = 'completed';
+        return { ...first, attempts, secondLook, secondLookStatus };
+      }
+    }
+  }
+
   // Doble mirada de especie con un proveedor DISTINTO del primero. El
   // prompt de especie es independiente (sin cultivo indicado ni resultado
   // previo) para que confirme de verdad y no copie la primera respuesta.
-  let secondLook: SecondLookResult | null = null;
-  let secondLookStatus: DiagnosisProviderResult['secondLookStatus'] = 'not_needed';
   if (input.speciesPrompt && wouldCloseSpecies(first.data)) {
     const second = await runParallel(
       providers.filter((p) => p !== first.provider),

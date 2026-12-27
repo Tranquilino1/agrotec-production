@@ -227,6 +227,7 @@ Responde ÚNICAMENTE con un JSON válido:
         speciesPrompt,
         base64Image,
         mimeType,
+        organ: safeOrgan,
       });
       diagnosticResult = aiResult.data;
       aiProvider = aiResult.provider;

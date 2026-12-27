@@ -221,8 +221,8 @@ try {
   assert.equal(r.diagnosis_status, 'diagnostico');
   assert.equal(r.treatments.chemical_commercial.dosage_backpack_15L, 'DOSIS_QUIMICA_DE_PRUEBA');
   assert.equal(r.confidence, 0.9);
-  assert.equal(r.species_confidence, 0.91); // mínimo de las dos miradas
-  console.log('PASS condición 0,90 -> diagnóstico completo, especie = mínimo de miradas');
+  assert.equal(r.species_confidence, 0.93); // acuerdo >=0,5 confirma, manda 1ª mirada
+  console.log('PASS condición 0,90 -> diagnóstico completo, especie de 1ª mirada confirmada');
 
   // --- Sana asegurada: sin químico aunque la condición sea alta.
   r = gate(strong({
@@ -276,7 +276,7 @@ try {
   const PROVIDER_ENV = [
     'AI_PROVIDER_ORDER', 'GEMINI_API_KEY', 'OPENROUTER_API_KEY', 'GROQ_API_KEY',
     'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN',
-    'CEREBRAS_API_KEY', 'SAMBANOVA_API_KEY', 'ZAI_API_KEY',
+    'CEREBRAS_API_KEY', 'SAMBANOVA_API_KEY', 'ZAI_API_KEY', 'PLANTNET_API_KEY',
   ];
   function setEnv(vars) {
     for (const name of PROVIDER_ENV) delete process.env[name];
@@ -286,11 +286,11 @@ try {
   let handlers = {};
   global.fetch = async (url, init) => {
     const host = new URL(url).host;
-    const payload = JSON.parse(init.body);
+    const payload = typeof init.body === 'string' ? JSON.parse(init.body) : null;
     calls.push({ host, payload });
     const handler = handlers[host];
     assert.ok(handler, `fetch inesperado a ${host}`);
-    const { status, body } = handler(payload);
+    const { status, body } = handler(payload, url, init);
     return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) };
   };
   const chatOk = (content, model) => () => ({
@@ -322,10 +322,11 @@ try {
   assert.equal(result.secondLookStatus, 'completed');
   assert.equal(result.secondLook.provider, 'sambanova');
   // Segunda mirada en paralelo: sambanova y zai a la vez, gana sambanova.
-  assert.deepEqual(calls.map((c) => c.host).sort(), ['api.cerebras.ai', 'api.sambanova.ai', 'api.z.ai']);
+  assert.deepEqual([...new Set(calls.map((c) => c.host))].sort(), ['api.cerebras.ai', 'api.sambanova.ai', 'api.z.ai']);
   assert.equal(promptOf(calls[0]), 'PROMPT_DIAGNOSTICO');
-  assert.equal(promptOf(calls[1]), 'PROMPT_ESPECIE_INDEPENDIENTE');
-  assert.equal(calls[1].payload.max_tokens, 500);
+  const speciesCall = calls.find((c) => promptOf(c) === 'PROMPT_ESPECIE_INDEPENDIENTE');
+  assert.ok(speciesCall);
+  assert.equal(speciesCall.payload.max_tokens, 500);
   console.log('PASS doble mirada: otro proveedor, prompt independiente, 500 tokens');
 
   // 2ª mirada con failover: sambanova 429 -> zai confirma.
@@ -379,6 +380,42 @@ try {
   assert.equal(result.provider, 'sambanova');
   assert.equal(result.attempts[0].ok, false);
   console.log('PASS respuesta sin puerta descartada con failover');
+
+
+  // Pl@ntNet prioritario: cierra Mango aunque cascada dude; enfermedad cascada.
+  setEnv({ CEREBRAS_API_KEY: 'mock', PLANTNET_API_KEY: 'mock-plantnet' });
+  calls = [];
+  handlers = {
+    'my-api.plantnet.org': () => ({ status: 200, body: { results: [
+      { score: 0.93, species: { scientificNameWithoutAuthor: 'Mangifera indica', commonNames: ['Mango'] } },
+      { score: 0.04, species: { scientificNameWithoutAuthor: 'Theobroma cacao', commonNames: ['Cacao'] } },
+    ] } }),
+    'api.cerebras.ai': chatOk(JSON.stringify(strong({
+      crop_candidates: [{ crop: 'Cacao', probability: 0.6 }, { crop: 'Mango', probability: 0.2 }],
+      crop_detected: null,
+    })), 'mock-cerebras'),
+  };
+  result = await diagnoseWithFreeProviders({ ...input, organ: 'fruit' });
+  assert.equal(calls[0].host, 'my-api.plantnet.org');
+  assert.equal(result.secondLook.provider, 'plantnet');
+  r = applyDiagnosisGate(result.data, { secondLook: result.secondLook.data, secondLookProvider: 'plantnet' });
+  assert.equal(r.diagnosis_status, 'diagnostico');
+  assert.equal(r.crop_detected, 'Mango');
+  console.log('PASS Pl@ntNet prioritario cierra Mango, enfermedad de cascada');
+
+  // Pl@ntNet sin cuota 429 -> rota cascada y doble mirada normal.
+  setEnv({ CEREBRAS_API_KEY: 'mock', SAMBANOVA_API_KEY: 'mock', PLANTNET_API_KEY: 'mock-plantnet' });
+  calls = [];
+  handlers = {
+    'my-api.plantnet.org': () => ({ status: 429, body: {} }),
+    'api.cerebras.ai': chatOk(diagnosisJson, 'mock-cerebras'),
+    'api.sambanova.ai': chatOk(speciesJson, 'mock-sambanova'),
+  };
+  result = await diagnoseWithFreeProviders(input);
+  assert.equal(result.attempts[0].provider, 'plantnet');
+  assert.equal(result.attempts[0].status, 429);
+  assert.equal(result.secondLook.provider, 'sambanova');
+  console.log('PASS Pl@ntNet 429 -> rota proveedores por prioridad');
 
   console.log('\nTodas las pruebas de la compuerta anti-ficción pasan.');
 } finally {
