@@ -308,12 +308,14 @@ try {
   handlers = {
     'api.cerebras.ai': chatOk(diagnosisJson, 'mock-cerebras'),
     'api.sambanova.ai': chatOk(speciesJson, 'mock-sambanova'),
+    'api.z.ai': httpError(429),
   };
   let result = await diagnoseWithFreeProviders(input);
   assert.equal(result.provider, 'cerebras');
   assert.equal(result.secondLookStatus, 'completed');
   assert.equal(result.secondLook.provider, 'sambanova');
-  assert.deepEqual(calls.map((c) => c.host), ['api.cerebras.ai', 'api.sambanova.ai']);
+  // Segunda mirada en paralelo: sambanova y zai a la vez, gana sambanova.
+  assert.deepEqual(calls.map((c) => c.host).sort(), ['api.cerebras.ai', 'api.sambanova.ai', 'api.z.ai']);
   assert.equal(promptOf(calls[0]), 'PROMPT_DIAGNOSTICO');
   assert.equal(promptOf(calls[1]), 'PROMPT_ESPECIE_INDEPENDIENTE');
   assert.equal(calls[1].payload.max_tokens, 500);

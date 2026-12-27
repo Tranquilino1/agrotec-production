@@ -129,13 +129,14 @@ type OpenAiCompatibleProvider = 'openrouter' | 'groq' | 'cerebras' | 'sambanova'
 // soportan seguro; en el resto el parser ya extrae el JSON del texto.
 const OPENAI_COMPATIBLE: Record<
   OpenAiCompatibleProvider,
-  { endpoint: string; apiKeyEnv: string; modelEnv: string; defaultModel: string; jsonObject: boolean }
+  { endpoint: string; apiKeyEnv: string; modelEnv: string; defaultModel: string; fallbackModels?: string[]; jsonObject: boolean }
 > = {
   openrouter: {
     endpoint: 'https://openrouter.ai/api/v1/chat/completions',
     apiKeyEnv: 'OPENROUTER_API_KEY',
     modelEnv: 'OPENROUTER_MODEL',
-    defaultModel: 'meta/muse-ember-1.1:free',
+    defaultModel: 'nvidia/nemotron-3.5-super-vl:free',
+    fallbackModels: ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'],
     jsonObject: true,
   },
   groq: {
@@ -143,6 +144,7 @@ const OPENAI_COMPATIBLE: Record<
     apiKeyEnv: 'GROQ_API_KEY',
     modelEnv: 'GROQ_MODEL',
     defaultModel: 'qwen/qwen3.8-27b',
+    fallbackModels: ['qwen/qwen3.6-27b'],
     jsonObject: true,
   },
   cerebras: {
@@ -201,10 +203,21 @@ async function callOpenAiCompatible(
   const apiKey = cleanKey(process.env[config.apiKeyEnv]);
   if (!apiKey) throw new Error(`Falta ${config.apiKeyEnv}`);
 
-  const model = process.env[config.modelEnv] || config.defaultModel;
-
+  // El modelo de entorno puede haber quedado obsoleto o ser de texto
+  // (Groq devolvía «content must be a string»): se prueba primero y, si
+  // falla, los modelos de visión vigentes del proveedor. Nunca se cierra
+  // especie con un modelo que no vio la foto.
+  const models = Array.from(new Set([
+    process.env[config.modelEnv] || config.defaultModel,
+    config.defaultModel,
+    ...(config.fallbackModels || []),
+  ].filter(Boolean)));
+  let lastError: any = null;
+  for (const model of models) {
+  try {
   const payload: Record<string, unknown> = {
     model,
+    ...(provider === 'openrouter' ? { models } : {}),
     temperature: 0.1,
     max_tokens: input.maxTokens ?? 1800,
     ...(config.jsonObject ? { response_format: { type: 'json_object' } } : {}),
@@ -221,8 +234,10 @@ async function callOpenAiCompatible(
 
   if (provider === 'openrouter') {
     payload.provider = { data_collection: 'deny' };
-  } else if (provider === 'groq') {
-    payload.reasoning_effort = 'low';
+  } else if (provider === 'zai') {
+    // Sin razonamiento largo: la segunda mirada debe responder en segundos
+    // y el nivel de concurrencia gratuito de Z.AI es 1.
+    payload.thinking = { type: 'disabled' };
   }
 
   const json = await fetchJson(config.endpoint, {
@@ -241,6 +256,15 @@ async function callOpenAiCompatible(
   });
 
   return { data: parseDiagnosisJson(extractContent(json), input.mode), model: json?.model || model };
+  } catch (error: any) {
+    lastError = error;
+    // 429/402/403 de cuota o pago: otro modelo del mismo proveedor rara
+    // vez lo resuelve y quema tiempo; se pasa al siguiente proveedor.
+    // OpenRouter ya enruta entre `models` en una sola llamada.
+    if (provider === 'openrouter' || [402, 403, 429].includes(error?.status)) break;
+  }
+  }
+  throw lastError || new Error(`Sin modelo de visión disponible en ${provider}`);
 }
 
 async function callGemini(input: ProviderCall): Promise<{ data: any; model: string }> {
@@ -276,7 +300,10 @@ async function callCloudflare(input: ProviderCall): Promise<{ data: any; model: 
   if (!accountId || !apiToken) {
     throw new Error('Faltan CLOUDFLARE_ACCOUNT_ID o CLOUDFLARE_API_TOKEN');
   }
-  const model = process.env.CLOUDFLARE_MODEL || '@cf/meta/llama-3.2-11b-vision-instruct';
+  const cfModels = Array.from(new Set([process.env.CLOUDFLARE_MODEL, '@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/qwen/qwen3.8-27b'].filter(Boolean))) as string[];
+  let cfError: any = null;
+  for (const model of cfModels) {
+  try {
   const json = await fetchJson(
     `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`,
     {
@@ -300,9 +327,12 @@ async function callCloudflare(input: ProviderCall): Promise<{ data: any; model: 
       }),
     },
   );
-  const content = json?.result?.response;
+  const content = json?.result?.response ?? json?.result?.choices?.[0]?.message?.content;
   if (typeof content !== 'string') throw new Error('Respuesta de Cloudflare sin texto');
   return { data: parseDiagnosisJson(content, input.mode), model };
+  } catch (error: any) { cfError = error; }
+  }
+  throw cfError || new Error('Cloudflare sin modelo de visión disponible');
 }
 
 const PROVIDERS = {
@@ -374,6 +404,43 @@ async function runCascade(
 }
 
 /**
+ * Segunda mirada en paralelo: todos los demás proveedores a la vez y gana
+ * la primera respuesta válida. En serie, 6 proveedores x 25 s hacían que
+ * la confirmación casi nunca llegara (abstención permanente en campo).
+ * Cada proveedor sigue siendo independiente de la primera mirada.
+ */
+async function runParallel(
+  providers: ProviderName[],
+  input: ProviderCall,
+  attempts: DiagnosisAttempt[],
+): Promise<{ data: any; provider: ProviderName; model: string } | null> {
+  if (providers.length === 0) return null;
+  const tries = providers.map(async (provider) => {
+    try {
+      const result = await PROVIDERS[provider](input);
+      attempts.push({ provider, model: result.model, ok: true });
+      return { ...result, provider };
+    } catch (error: any) {
+      attempts.push({
+        provider, model: 'configured-model', ok: false,
+        status: error?.status,
+        error: String(error?.message || error).slice(0, 300),
+      });
+      console.warn(`[Agrotec AI] segunda mirada ${provider} no respondió`, {
+        status: error?.status,
+        message: String(error?.message || error).slice(0, 180),
+      });
+      throw error;
+    }
+  });
+  try {
+    return await Promise.any(tries);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * ¿La primera mirada cerraría especie? Solo entonces merece gastar una
  * segunda mirada: confirmar una abstención (no planta, mala calidad o
  * especie dudosa) quemaría cuota gratuita sin cambiar el resultado.
@@ -414,12 +481,10 @@ export async function diagnoseWithFreeProviders(
   let secondLook: SecondLookResult | null = null;
   let secondLookStatus: DiagnosisProviderResult['secondLookStatus'] = 'not_needed';
   if (input.speciesPrompt && wouldCloseSpecies(first.data)) {
-    const second = await runCascade(
-      providers,
+    const second = await runParallel(
+      providers.filter((p) => p !== first.provider),
       { ...input, prompt: input.speciesPrompt, mode: 'species', maxTokens: 500 },
       attempts,
-      first.provider,
-      6,
     );
     if (second) {
       secondLook = { data: second.data, provider: second.provider, model: second.model };

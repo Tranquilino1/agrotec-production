@@ -96,8 +96,21 @@ export async function POST(req: NextRequest) {
     if (!meta.width || !meta.height || meta.width < 64 || meta.height < 64 || meta.width > 8000 || meta.height > 8000) {
       return NextResponse.json({ error: 'Dimensiones de imagen no válidas' }, { status: 400 });
     }
-    const base64Image = buffer.toString('base64');
-    const mimeType = isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg';
+    // Para la IA basta 1280 px: la foto completa de 2048 px hacía agotar
+    // el timeout de Z.AI/Gemini y la segunda mirada nunca confirmaba.
+    // La foto original no se altera en el móvil del agricultor.
+    let aiBuffer: Buffer = buffer as Buffer;
+    try {
+      aiBuffer = await sharp(buffer)
+        .rotate()
+        .resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality: 82 })
+        .toBuffer();
+    } catch { aiBuffer = buffer; }
+    const base64Image = aiBuffer.toString('base64');
+    const mimeType = aiBuffer === buffer
+      ? (isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg')
+      : 'image/jpeg';
 
     const organText = safeOrgan === 'fruit' ? 'fruto' : safeOrgan === 'leaf' ? 'hoja o follaje' : safeOrgan === 'stem' ? 'tallo o tronco' : safeOrgan === 'plant' ? 'planta completa' : 'no indicado';
     const CROP_NAMES: Record<string,string> = { cacao:'cacao', yuca:'yuca / mandioca', platano:'plátano / banano', cafe:'café robusta', palma:'palma aceitera', hortalizas:'hortalizas / tomate' };
