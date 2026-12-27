@@ -334,6 +334,17 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
     secondLook: secondSummary,
   };
 
+  // --- Modelo local: abstencion total, nunca especie/enfermedad/%.
+  if (source === 'local_model') {
+    return abstentionBase({
+      ...common, status: 'abstencion_sin_confirmacion', isPlant, quality, part,
+      candidates: [], speciesConfidence: 0, speciesMargin: 0,
+      conditionLabel: 'No asegurado',
+      description: 'No asegurado. Repite con conexion.',
+      reason: 'modelo_local_sin_confirmacion',
+    });
+  }
+
   // --- Puerta 0: ¿es planta?
   if (isPlant === false || quality === 'no_planta') {
     return abstentionBase({
