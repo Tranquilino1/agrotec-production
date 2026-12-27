@@ -430,25 +430,11 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
   // Enfermedad y dosis siguen sin inventarse.
   const dominantClear = firstSpecies >= 0.7 && firstMargin >= 0.35;
   const singleDominant = firstSpecies >= 0.9 && firstMargin >= 0.5;
-  if (candidates[0] && dominantClear && (second || singleDominant) &&
-      speciesConfidence < GATE_THRESHOLDS.species) {
-    return abstentionBase({
-      ...common,
-      status: 'especie_identificada',
-      isPlant,
-      quality,
-      part,
-      conditionLabel: 'Enfermedad no asegurada',
-      description: `${candidates[0].crop}. Enfermedad no asegurada: repite la foto de la parte afectada.`,
-      reason: 'especie_clara_sin_enfermedad',
-      cropDetected: candidates[0].crop,
-      scientificName: text(raw.scientific_name, 120) || null,
-      confidence: Math.max(firstSpecies, speciesConfidence),
-    });
-  }
+  const clearSpecies = dominantClear && (Boolean(second) || singleDominant);
 
-  // --- Umbral de especie (confianza efectiva y margen).
-  if (speciesConfidence < GATE_THRESHOLDS.species || speciesMargin < GATE_THRESHOLDS.speciesMargin) {
+  // --- Umbral de especie (confianza efectiva y margen). Especie clara
+  // dominante con acuerdo también cierra y sigue a sano/enfermo abajo.
+  if (!clearSpecies && (speciesConfidence < GATE_THRESHOLDS.species || speciesMargin < GATE_THRESHOLDS.speciesMargin)) {
     const topNames = candidates.slice(0, 2).map((c) => c.crop);
     return abstentionBase({
       ...common,
@@ -482,30 +468,38 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
   // Especie cerrada a partir de aquí: el candidato top confirmado.
   const cropDetected = candidates[0].crop;
   const scientificName = text(raw.scientific_name, 120) || null;
-  const healthy = raw.is_healthy === true;
-  const condition = text(raw.condition_detected, 160);
-  const description = text(raw.description, 1500);
-  const genericCondition =
-    !condition ||
-    /^(diagn[oó]stico|enfermedad|no estoy seguro|no concluyente)$/i.test(condition) ||
-    (!healthy && /saludable/i.test(condition)) ||
-    (healthy && !/saludable|sano|sin s[ií]ntomas/i.test(condition));
-
-  // --- Umbral de condición: sin enfermedad ni «sano» por debajo de 0,75.
-  if (conditionConfidence < GATE_THRESHOLDS.condition || genericCondition || !description) {
-    return abstentionBase({
-      ...common,
-      status: 'abstencion_condicion',
-      isPlant,
-      quality,
-      part,
-      conditionLabel: 'Enfermedad no asegurada',
-      description: `${cropDetected}. Enfermedad no asegurada: repite la foto de la parte afectada.`,
-      reason: 'condicion_bajo_umbral',
-      cropDetected,
-      scientificName,
-    });
-  }
+  const symptoms = Array.isArray(raw.symptoms)
+    ? raw.symptoms.slice(0, 8).map((x: unknown) => text(x, 240)).filter(Boolean)
+    : [];
+  const rawCondition = text(raw.condition_detected, 160);
+  const differentialTop = Array.isArray(raw.differential_diagnoses)
+    ? text(raw.differential_diagnoses.find((d: any) => d && text(d.condition, 160))?.condition, 160)
+    : '';
+  // Sano o enfermo, nunca «Enfermedad: no sé» con especie cerrada y doble
+  // mirada de acuerdo (Aris 2026-12-27): sin síntomas -> saludable; con
+  // síntomas -> enfermedad probable con tratamiento seguro. Dosis solo
+  // con condición >= 0,85, abajo.
+  const declaredHealthy =
+    raw.is_healthy === true || /saludable|sano|sin s[ií]ntomas/i.test(rawCondition);
+  const declaredSick =
+    raw.is_healthy === false ||
+    (Boolean(rawCondition) && !/saludable|sano|sin s[ií]ntomas/i.test(rawCondition));
+  const healthy = declaredHealthy || (!declaredSick && symptoms.length === 0);
+  const probable = conditionConfidence < GATE_THRESHOLDS.condition;
+  const baseCondition = healthy
+    ? 'Cultivo Saludable'
+    : rawCondition && !/^(diagn[oó]stico|enfermedad|no estoy seguro|no concluyente|saludable.*)$/i.test(rawCondition)
+      ? rawCondition
+      : differentialTop || 'Enfermedad probable';
+  const condition =
+    !healthy && probable && !/^probable/i.test(baseCondition)
+      ? `Probable: ${baseCondition}`
+      : baseCondition;
+  const description =
+    text(raw.description, 1500) ||
+    (healthy
+      ? `Es ${cropDetected} y no se ven síntomas de enfermedad en la foto.`
+      : `Es ${cropDetected}. Se ven señales compatibles con ${baseCondition.toLowerCase()}.`);
 
   // --- Diagnóstico entregable. Dosis química solo >= 0,85 de condición
   // (la especie ya es >= 0,85 para llegar aquí) y nunca en planta sana.
@@ -515,6 +509,26 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
       : {};
   const chemicalAllowed =
     !healthy && conditionConfidence >= GATE_THRESHOLDS.chemical;
+  if (healthy) {
+    delete treatments.organic_home;
+    treatments.cultural_practices = [
+      'Sigue con el riego y la limpieza habituales, sin encharcar',
+      'Revisa hojas y frutos una vez por semana y repite la foto si aparece alguna mancha',
+    ];
+    treatments.biological = '';
+    treatments.prevention = 'Mantén la planta ventilada y retira hojas secas del suelo.';
+  } else if (!chemicalAllowed) {
+    if (treatments.organic_home && typeof treatments.organic_home === 'object') {
+      delete treatments.organic_home.dosage_backpack_15L;
+    }
+    if (!Array.isArray(treatments.cultural_practices) || treatments.cultural_practices.length === 0) {
+      treatments.cultural_practices = [
+        'Retira y quema lejos las hojas o frutos muy afectados, sin tocar plantas sanas después',
+        'Evita mojar las hojas al regar y mejora la ventilación entre plantas',
+        'Repite la foto en 7 días para ver si avanza',
+      ];
+    }
+  }
   if (!chemicalAllowed) {
     treatments.chemical_commercial = {
       active_ingredient: healthy
@@ -559,7 +573,7 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
       ? 0
       : Math.min(100, Math.max(0, Number(raw.severity_percentage) || 0)),
     // Confianza legada = confianza de la condición entregada.
-    confidence: conditionConfidence,
+    confidence: Math.max(conditionConfidence, Math.min(speciesConfidence, firstSpecies)),
     species_confidence: Number(speciesConfidence.toFixed(3)),
     species_margin: Number(speciesMargin.toFixed(3)),
     condition_confidence: Number(conditionConfidence.toFixed(3)),
@@ -567,9 +581,7 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
     second_look: secondSummary,
     abstention_reason: null,
     description,
-    symptoms: Array.isArray(raw.symptoms)
-      ? raw.symptoms.slice(0, 8).map((s: unknown) => text(s, 240)).filter(Boolean)
-      : [],
+    symptoms,
     differential_diagnoses: Array.isArray(raw.differential_diagnoses)
       ? raw.differential_diagnoses
           .filter((d: any) => d && typeof d === 'object' && text(d.condition, 160))
