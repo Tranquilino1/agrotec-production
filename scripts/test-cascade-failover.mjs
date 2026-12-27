@@ -76,9 +76,17 @@ try {
     body: { model, choices: [{ message: { content } }] },
   });
 
+  // Con los campos de la compuerta anti-ficción: sin ellos el parser
+  // descarta la respuesta y hace failover (ver test-diagnosis-gate.mjs).
   const diagnosisJson = JSON.stringify({
+    is_plant: true, plant_part_visible: 'leaf', image_quality: 'ok',
+    crop_candidates: [
+      { crop: 'Plátano', probability: 0.9 },
+      { crop: 'Yuca', probability: 0.05 },
+    ],
     crop_detected: 'plátano', is_healthy: false, condition_detected: 'sigatoka',
-    severity_level: 'moderada', confidence: 0.8, description: 'Manchas en hojas',
+    severity_level: 'moderada', condition_confidence: 0.8, confidence: 0.8,
+    description: 'Manchas en hojas',
     symptoms: ['manchas'], treatments: ['retirar hojas afectadas'],
   });
   const answerJson = JSON.stringify({

@@ -400,7 +400,7 @@ export default function AgrotecPwaApp() {
       if (res.ok) {
         setDiagnosticResult(data.data); playSound('success');
         setQuotaRemaining('PRO');
-        if (!demo) {
+        if (!demo && data.data?.diagnosis_status === 'diagnostico') {
           const d = data.data; const now = Date.now();
           const entry = { id: data.diagnosis_id || String(now), date: new Date(now).toISOString(),
             crop: d.crop_detected, cropId, condition: d.condition_detected, severity: d.severity_level || d.severity || '',
@@ -489,7 +489,7 @@ export default function AgrotecPwaApp() {
     const patCat = diagnosticResult.pathogen_category ? `[${diagnosticResult.pathogen_category.toUpperCase()}] ` : '';
     const text = `*CONSULTA FITOSANITARIA - AGRÓNOMO GE* 🇬🇶\n` +
       `──────────────────────────────\n` +
-      `👨🏾‍🌾 *Cultivo:* ${diagnosticResult.crop_detected}\n` +
+      `👨🏾‍🌾 *Cultivo:* ${diagnosticResult.crop_detected || diagnosticResult.condition_detected || 'Sin confirmar'}\n` +
       `🔍 *Órgano afectado:* ${diagnosticResult.organ_analyzed || selectedOrgan}\n` +
       `🚨 *Diagnóstico IA:* ${diagnosticResult.condition_detected} (${diagnosticResult.pathogen_scientific || diagnosticResult.scientific_name})\n` +
       `📊 *Confianza:* ${diagnosticResult.confidence>=0.85?'alta':diagnosticResult.confidence>=0.6?'media':'baja'} | *Severidad:* ${diagnosticResult.severity_level || diagnosticResult.severity || 'ALERTA'}\n` +
@@ -497,7 +497,7 @@ export default function AgrotecPwaApp() {
       `💊 *Tratamiento Sugerido:*\n` +
       (treatmentStrategy === 'organic' 
         ? `• Modo Agroecológico: ${diagnosticResult.treatments?.organic_home?.title || 'Preparado local'}\n• Dosis: ${diagnosticResult.treatments?.organic_home?.dosage_backpack_15L || 'Ver ficha'}\n`
-        : `• Materia Activa: ${diagnosticResult.treatments?.chemical_commercial?.active_ingredient || 'Fungicida cúprico'}\n• Dosis Mochila 15L: ${diagnosticResult.treatments?.chemical_commercial?.dosage_backpack_15L || '4 cucharadas soperas (40g)'}\n• Plazo de Carencia: ${diagnosticResult.treatments?.safety?.phi_days || 14} días\n`) +
+        : `• Materia Activa: ${diagnosticResult.treatments?.chemical_commercial?.active_ingredient || 'Sin recomendación química'}\n• Dosis Mochila 15L: ${diagnosticResult.treatments?.chemical_commercial?.dosage_backpack_15L || 'Sin dosis indicada'}\n• Plazo de Carencia: ${diagnosticResult.treatments?.safety?.phi_days ?? '—'} días\n`) +
       `\n` +
       `📲 *Ficha en línea:* https://agrotec.aidage.tech\n` +
       `_¿Confirma este diagnóstico y tratamiento, Ingeniero?_`;
@@ -856,8 +856,35 @@ export default function AgrotecPwaApp() {
                 </button>
               )}
 
+              {/* COMPUERTA ANTI-FICCIÓN: abstención o no-es-planta, sin
+                  enfermedad, sin tratamiento y sin dosis de relleno. */}
+              {diagnosticResult && diagnosticResult.diagnosis_status && diagnosticResult.diagnosis_status !== 'diagnostico' && (
+                <section className="ag-dossier rounded-[26px] p-4 sm:p-5 space-y-3 animate-in fade-in slide-in-from-bottom-3 duration-300">
+                  <h3 className="text-base font-black text-[#0C2417] leading-tight">
+                    {diagnosticResult.condition_detected || 'No puedo asegurarlo'}
+                  </h3>
+                  <p className="text-[12px] text-[#43584A] leading-relaxed">{diagnosticResult.description}</p>
+                  {Array.isArray(diagnosticResult.crop_candidates) && diagnosticResult.crop_candidates.length > 0 && (
+                    <p className="text-[11px] text-[#68796D]">
+                      Candidatos sin confirmar: {diagnosticResult.crop_candidates.map((c: any) => c.crop).join(' · ')}
+                    </p>
+                  )}
+                  {Array.isArray(diagnosticResult.next_steps) && diagnosticResult.next_steps.length > 0 && (
+                    <ul className="text-[12px] text-[#43584A] space-y-1 list-disc pl-4">
+                      {diagnosticResult.next_steps.map((step: string, i: number) => <li key={i}>{step}</li>)}
+                    </ul>
+                  )}
+                  <button
+                    onClick={() => { setImagePreview(null); setImageFile(null); setDiagnosticResult(null); setIsDemoMode(false); }}
+                    className="w-full py-3 px-4 rounded-xl bg-[#0B3D24] text-white font-bold text-xs transition-all active:scale-95"
+                  >
+                    Repetir foto
+                  </button>
+                </section>
+              )}
+
               {/* DOSSIER CLÍNICO AGRONÓMICO (BENCHMARK TOP 10) */}
-              {diagnosticResult && (
+              {diagnosticResult && (!diagnosticResult.diagnosis_status || diagnosticResult.diagnosis_status === 'diagnostico') && (
                 <section className="ag-dossier rounded-[26px] p-4 sm:p-5 space-y-3.5 animate-in fade-in slide-in-from-bottom-3 duration-300">
                   {/* Encabezado clínico */}
                   <div className="flex items-start justify-between gap-3 border-b border-[#0B3D24]/10 pb-3">
@@ -871,7 +898,7 @@ export default function AgrotecPwaApp() {
                           {diagnosticResult.crop_detected}
                         </h3>
                         <p className="text-[11px] italic text-[#68796D]">
-                          {diagnosticResult.scientific_name || 'Especie tropical evaluada'}
+                          {diagnosticResult.scientific_name || ''}
                         </p>
                       </div>
                     </div>
@@ -890,7 +917,7 @@ export default function AgrotecPwaApp() {
                   <div className="bg-[#F0F4EA] rounded-2xl p-3.5 border border-[#0B3D24]/10 space-y-2">
                     <div className="flex items-center justify-between flex-wrap gap-1.5">
                       {(() => {
-                        const badge = getPathogenBadge(diagnosticResult.pathogen_category || 'fungal');
+                        const badge = getPathogenBadge(diagnosticResult.pathogen_category || 'abiotic');
                         return (
                           <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badge.color}`}>
                             <Bug className="w-3.5 h-3.5" />
@@ -929,18 +956,18 @@ export default function AgrotecPwaApp() {
                     <div className="pt-2 border-t border-[#0B3D24]/10 space-y-1">
                       <div className="flex justify-between text-[10px] font-semibold text-[#43584A]">
                         <span>Área Foliar Dañada (% DLA):</span>
-                        <span className="font-bold text-[#B46A28]">{diagnosticResult.severity_percentage || 28}%</span>
+                        <span className="font-bold text-[#B46A28]">{diagnosticResult.severity_percentage ?? 0}%</span>
                       </div>
                       <div className="w-full h-1.5 bg-[#EAF1E6] rounded-full overflow-hidden border border-[#0B3D24]/10">
                         <div 
                           className={`h-full rounded-full transition-all duration-500 ${
-                            (diagnosticResult.severity_percentage || 28) > 30 
+                            (diagnosticResult.severity_percentage ?? 0) > 30 
                               ? 'bg-red-500' 
-                              : (diagnosticResult.severity_percentage || 28) > 15 
+                              : (diagnosticResult.severity_percentage ?? 0) > 15 
                               ? 'bg-amber-500' 
                               : 'bg-emerald-500'
                           }`}
-                          style={{ width: `${Math.min(100, Math.max(10, diagnosticResult.severity_percentage || 28))}%` }}
+                          style={{ width: `${Math.min(100, Math.max(0, diagnosticResult.severity_percentage ?? 0))}%` }}
                         />
                       </div>
                     </div>
@@ -1028,12 +1055,12 @@ export default function AgrotecPwaApp() {
                           </span>
                         </div>
                         <p className="text-[#22392B] text-[11px] leading-relaxed">
-                          {diagnosticResult.treatments?.organic_home?.recipe || diagnosticResult.treatments?.biological || 'Retirar partes enfermas y aplicar caldo de ceniza.'}
+                          {diagnosticResult.treatments?.organic_home?.recipe || diagnosticResult.treatments?.biological || 'Sin receta casera indicada para este caso.'}
                         </p>
                         <div className="bg-[#F0F4EA] p-2 rounded-xl border border-[#00732F]/18 text-[10px] text-[#0B6B34] flex items-center gap-1.5">
                           <Droplets className="w-3.5 h-3.5 text-[#0E7A3C] flex-shrink-0" />
                           <span>
-                            <strong>Dosis Mochila 15L:</strong> {diagnosticResult.treatments?.organic_home?.dosage_backpack_15L || '4 cucharadas por mochila de 15L'}
+                            <strong>Dosis Mochila 15L:</strong> {diagnosticResult.treatments?.organic_home?.dosage_backpack_15L || 'Sin dosis indicada'}
                           </span>
                         </div>
                       </div>
@@ -1047,7 +1074,7 @@ export default function AgrotecPwaApp() {
                             Materia Activa Recomendada
                           </span>
                           <p className="font-extrabold text-[#0C2417] text-xs">
-                            {diagnosticResult.treatments?.chemical_commercial?.active_ingredient || 'Oxicloruro de Cobre al 50% WP'}
+                            {diagnosticResult.treatments?.chemical_commercial?.active_ingredient || 'Sin recomendación química para este caso'}
                           </p>
                         </div>
 
@@ -1079,13 +1106,13 @@ export default function AgrotecPwaApp() {
                             <div className="bg-white/60 p-1.5 rounded-lg">
                               <p className="text-[#68796D]">Dosis Producto:</p>
                               <p className="font-bold text-[#0B5FA5]">
-                                {backpackCount * 4} Cucharadas ({backpackCount * 40}g)
+                                {diagnosticResult.treatments?.chemical_commercial?.dosage_backpack_15L || 'Sin dosis química indicada'}
                               </p>
                             </div>
                             <div className="bg-white/60 p-1.5 rounded-lg">
-                              <p className="text-[#68796D]">Adherente Antilluvia:</p>
+                              <p className="text-[#68796D]">Cobertura estimada:</p>
                               <p className="font-bold text-[#0B5FA5]">
-                                {backpackCount * 1} Tapón ({backpackCount * 10} ml)
+                                {diagnosticResult.treatments?.chemical_commercial?.coverage_estimate || 'Confirmar en la etiqueta del producto'}
                               </p>
                             </div>
                           </div>
@@ -1103,13 +1130,13 @@ export default function AgrotecPwaApp() {
                         <div className="bg-[#F0F4EA] p-1.5 rounded-lg border border-[#B46A28]/25">
                           <p className="text-[#68796D]">Plazo Carencia (PHI):</p>
                           <p className="font-bold text-[#0C2417]">
-                            {diagnosticResult.treatments?.safety?.phi_days || 14} Días antes cosecha
+                            {diagnosticResult.treatments?.safety?.phi_days ?? '—'} Días antes cosecha
                           </p>
                         </div>
                         <div className="bg-[#F0F4EA] p-1.5 rounded-lg border border-[#B46A28]/25">
                           <p className="text-[#68796D]">Reentrada (REI):</p>
                           <p className="font-bold text-[#0C2417]">
-                            {diagnosticResult.treatments?.safety?.rei_hours || 24} Horas restringidas
+                            {diagnosticResult.treatments?.safety?.rei_hours ?? '—'} Horas restringidas
                           </p>
                         </div>
                       </div>

@@ -1,5 +1,15 @@
+import { extractCropCandidates, GATE_THRESHOLDS } from './diagnosis-gate';
+
 type DiagnosisInput = {
   prompt: string;
+  /**
+   * Prompt ligero e independiente de identificación de especie para la
+   * doble mirada anti-ficción. Si se pasa, tras una primera mirada que
+   * cerraría especie se pide confirmación a OTRO proveedor de la cascada
+   * (coste cero: son los mismos proveedores gratuitos; la segunda mirada
+   * solo se gasta cuando la primera pasaría el umbral de especie).
+   */
+  speciesPrompt?: string;
   base64Image: string;
   mimeType: string;
 };
@@ -12,11 +22,26 @@ export type DiagnosisAttempt = {
   error?: string;
 };
 
+export type SecondLookResult = {
+  data: any;
+  provider: string;
+  model: string;
+};
+
 export type DiagnosisProviderResult = {
   data: any;
   provider: string;
   model: string;
   attempts: DiagnosisAttempt[];
+  /** Segunda mirada de especie, si se pidió y algún otro proveedor respondió. */
+  secondLook: SecondLookResult | null;
+  /**
+   * completed: hubo segunda mirada (la compuerta decide si discrepa).
+   * unavailable: se necesitaba y ningún otro proveedor respondió.
+   * not_needed: la primera mirada ya se abstiene (no planta, mala calidad
+   * o especie bajo umbral) y no se gasta cuota en confirmar una abstención.
+   */
+  secondLookStatus: 'completed' | 'unavailable' | 'not_needed';
 };
 
 // Timeout por intento (no por cascada): con hasta 7 proveedores, 45 s por
@@ -24,7 +49,9 @@ export type DiagnosisProviderResult = {
 // failover pasa al siguiente proveedor sin reintentar el mismo.
 const PROVIDER_TIMEOUT_MS = 25_000;
 
-function parseDiagnosisJson(text: string): any {
+type ParseMode = 'diagnosis' | 'species';
+
+function parseDiagnosisJson(text: string, mode: ParseMode = 'diagnosis'): any {
   const cleaned = text
     .replace(/```json/gi, '')
     .replace(/```/g, '')
@@ -36,16 +63,25 @@ function parseDiagnosisJson(text: string): any {
   }
 
   const parsed = JSON.parse(cleaned.slice(start, end + 1));
-  const required = [
-    'crop_detected',
-    'is_healthy',
-    'condition_detected',
-    'severity_level',
-    'confidence',
-    'description',
-    'symptoms',
-    'treatments',
-  ];
+  // Puerta 0 obligatoria: sin is_plant/calidad/candidatos la respuesta no
+  // puede pasar la compuerta y se descarta como intento fallido (failover
+  // al siguiente proveedor), en vez de rellenar un cultivo por defecto.
+  // crop_detected debe estar presente pero puede ser null (no es planta o
+  // especie no asegurada): presencia, no valor.
+  const gateFields = ['is_plant', 'plant_part_visible', 'image_quality', 'crop_candidates', 'crop_detected'];
+  const required =
+    mode === 'species'
+      ? gateFields
+      : [
+          ...gateFields,
+          'is_healthy',
+          'condition_detected',
+          'severity_level',
+          'condition_confidence',
+          'description',
+          'symptoms',
+          'treatments',
+        ];
   const missing = required.filter((field) => parsed[field] === undefined);
   if (missing.length > 0) {
     throw new Error(`JSON de diagnóstico incompleto: faltan ${missing.join(', ')}`);
@@ -155,9 +191,11 @@ function extractContent(json: any): string {
   throw new Error('Respuesta sin contenido de texto');
 }
 
+type ProviderCall = DiagnosisInput & { mode?: ParseMode; maxTokens?: number };
+
 async function callOpenAiCompatible(
   provider: OpenAiCompatibleProvider,
-  input: DiagnosisInput,
+  input: ProviderCall,
 ): Promise<{ data: any; model: string }> {
   const config = OPENAI_COMPATIBLE[provider];
   const apiKey = cleanKey(process.env[config.apiKeyEnv]);
@@ -168,7 +206,7 @@ async function callOpenAiCompatible(
   const payload: Record<string, unknown> = {
     model,
     temperature: 0.1,
-    max_tokens: 1800,
+    max_tokens: input.maxTokens ?? 1800,
     ...(config.jsonObject ? { response_format: { type: 'json_object' } } : {}),
     messages: [
       {
@@ -202,10 +240,10 @@ async function callOpenAiCompatible(
     body: JSON.stringify(payload),
   });
 
-  return { data: parseDiagnosisJson(extractContent(json)), model: json?.model || model };
+  return { data: parseDiagnosisJson(extractContent(json), input.mode), model: json?.model || model };
 }
 
-async function callGemini(input: DiagnosisInput): Promise<{ data: any; model: string }> {
+async function callGemini(input: ProviderCall): Promise<{ data: any; model: string }> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error('Falta GEMINI_API_KEY');
   const model = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
@@ -216,6 +254,7 @@ async function callGemini(input: DiagnosisInput): Promise<{ data: any; model: st
     generationConfig: {
       temperature: 0.1,
       responseMimeType: 'application/json',
+      maxOutputTokens: input.maxTokens ?? 1800,
     },
   });
   // Mismo timeout por intento que el resto de proveedores.
@@ -228,10 +267,10 @@ async function callGemini(input: DiagnosisInput): Promise<{ data: any; model: st
       setTimeout(() => reject(new Error('Tiempo agotado')), PROVIDER_TIMEOUT_MS),
     ),
   ]);
-  return { data: parseDiagnosisJson(result.response.text()), model };
+  return { data: parseDiagnosisJson(result.response.text(), input.mode), model };
 }
 
-async function callCloudflare(input: DiagnosisInput): Promise<{ data: any; model: string }> {
+async function callCloudflare(input: ProviderCall): Promise<{ data: any; model: string }> {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   const apiToken = process.env.CLOUDFLARE_API_TOKEN;
   if (!accountId || !apiToken) {
@@ -257,23 +296,23 @@ async function callCloudflare(input: DiagnosisInput): Promise<{ data: any; model
           },
         ],
         temperature: 0.1,
-        max_tokens: 1800,
+        max_tokens: input.maxTokens ?? 1800,
       }),
     },
   );
   const content = json?.result?.response;
   if (typeof content !== 'string') throw new Error('Respuesta de Cloudflare sin texto');
-  return { data: parseDiagnosisJson(content), model };
+  return { data: parseDiagnosisJson(content, input.mode), model };
 }
 
 const PROVIDERS = {
   gemini: callGemini,
-  openrouter: (input: DiagnosisInput) => callOpenAiCompatible('openrouter', input),
-  groq: (input: DiagnosisInput) => callOpenAiCompatible('groq', input),
+  openrouter: (input: ProviderCall) => callOpenAiCompatible('openrouter', input),
+  groq: (input: ProviderCall) => callOpenAiCompatible('groq', input),
   cloudflare: callCloudflare,
-  cerebras: (input: DiagnosisInput) => callOpenAiCompatible('cerebras', input),
-  sambanova: (input: DiagnosisInput) => callOpenAiCompatible('sambanova', input),
-  zai: (input: DiagnosisInput) => callOpenAiCompatible('zai', input),
+  cerebras: (input: ProviderCall) => callOpenAiCompatible('cerebras', input),
+  sambanova: (input: ProviderCall) => callOpenAiCompatible('sambanova', input),
+  zai: (input: ProviderCall) => callOpenAiCompatible('zai', input),
 } as const;
 
 type ProviderName = keyof typeof PROVIDERS;
@@ -298,22 +337,25 @@ function configuredProviders(): ProviderName[] {
   return Array.from(new Set(requested)).filter(hasCredentials);
 }
 
-export async function diagnoseWithFreeProviders(
-  input: DiagnosisInput,
-): Promise<DiagnosisProviderResult> {
-  const providers = configuredProviders();
-  if (providers.length === 0) {
-    throw new Error(
-      'No hay proveedor de IA configurado. Añade GEMINI_API_KEY, OPENROUTER_API_KEY, GROQ_API_KEY, CEREBRAS_API_KEY, SAMBANOVA_API_KEY, ZAI_API_KEY o credenciales de Cloudflare en el servidor.',
-    );
-  }
-
-  const attempts: DiagnosisAttempt[] = [];
+/** Primera respuesta válida de la cascada, saltando proveedores excluidos. */
+async function runCascade(
+  providers: ProviderName[],
+  input: ProviderCall,
+  attempts: DiagnosisAttempt[],
+  exclude?: ProviderName,
+  maxAttempts?: number,
+): Promise<{ data: any; provider: ProviderName; model: string } | null> {
+  let tried = 0;
   for (const provider of providers) {
+    if (provider === exclude) continue;
+    // La segunda mirada se acota en intentos: cada timeout son 25 s y el
+    // agricultor no puede esperar minutos por una confirmación.
+    if (maxAttempts !== undefined && tried >= maxAttempts) break;
+    tried += 1;
     try {
       const result = await PROVIDERS[provider](input);
       attempts.push({ provider, model: result.model, ok: true });
-      return { ...result, provider, attempts };
+      return { ...result, provider };
     } catch (error: any) {
       attempts.push({
         provider,
@@ -328,9 +370,65 @@ export async function diagnoseWithFreeProviders(
       });
     }
   }
+  return null;
+}
 
-  const summary = attempts
-    .map((attempt) => `${attempt.provider}${attempt.status ? ` HTTP ${attempt.status}` : ''}`)
-    .join(', ');
-  throw new Error(`Todos los proveedores gratuitos fallaron o agotaron cuota: ${summary}`);
+/**
+ * ¿La primera mirada cerraría especie? Solo entonces merece gastar una
+ * segunda mirada: confirmar una abstención (no planta, mala calidad o
+ * especie dudosa) quemaría cuota gratuita sin cambiar el resultado.
+ */
+function wouldCloseSpecies(data: any): boolean {
+  if (data?.is_plant !== true || data?.image_quality !== 'ok') return false;
+  const candidates = extractCropCandidates(data);
+  if (candidates.length === 0) return false;
+  const margin = candidates[0].probability - (candidates[1]?.probability ?? 0);
+  return (
+    candidates[0].probability >= GATE_THRESHOLDS.species &&
+    margin >= GATE_THRESHOLDS.speciesMargin
+  );
+}
+
+export async function diagnoseWithFreeProviders(
+  input: DiagnosisInput,
+): Promise<DiagnosisProviderResult> {
+  const providers = configuredProviders();
+  if (providers.length === 0) {
+    throw new Error(
+      'No hay proveedor de IA configurado. Añade GEMINI_API_KEY, OPENROUTER_API_KEY, GROQ_API_KEY, CEREBRAS_API_KEY, SAMBANOVA_API_KEY, ZAI_API_KEY o credenciales de Cloudflare en el servidor.',
+    );
+  }
+
+  const attempts: DiagnosisAttempt[] = [];
+  const first = await runCascade(providers, { ...input, mode: 'diagnosis' }, attempts);
+  if (!first) {
+    const summary = attempts
+      .map((attempt) => `${attempt.provider}${attempt.status ? ` HTTP ${attempt.status}` : ''}`)
+      .join(', ');
+    throw new Error(`Todos los proveedores gratuitos fallaron o agotaron cuota: ${summary}`);
+  }
+
+  // Doble mirada de especie con un proveedor DISTINTO del primero. El
+  // prompt de especie es independiente (sin cultivo indicado ni resultado
+  // previo) para que confirme de verdad y no copie la primera respuesta.
+  let secondLook: SecondLookResult | null = null;
+  let secondLookStatus: DiagnosisProviderResult['secondLookStatus'] = 'not_needed';
+  if (input.speciesPrompt && wouldCloseSpecies(first.data)) {
+    const second = await runCascade(
+      providers,
+      { ...input, prompt: input.speciesPrompt, mode: 'species', maxTokens: 500 },
+      attempts,
+      first.provider,
+      3,
+    );
+    if (second) {
+      secondLook = { data: second.data, provider: second.provider, model: second.model };
+      secondLookStatus = 'completed';
+    } else {
+      // Sin confirmación no se inventa acuerdo: la compuerta se abstiene.
+      secondLookStatus = 'unavailable';
+    }
+  }
+
+  return { ...first, attempts, secondLook, secondLookStatus };
 }

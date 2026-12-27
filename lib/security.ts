@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { executeTurso } from '@/lib/turso';
+import { applyDiagnosisGate, type GateOptions } from '@/lib/diagnosis-gate';
 
 export function clientIp(req: NextRequest): string {
   const forwarded = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
@@ -68,43 +69,16 @@ export function tooMany(): NextResponse {
   );
 }
 
-const SEVERITIES = new Set(['low', 'moderate', 'critical']);
-function text(v: unknown, max: number): string {
-  return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+/**
+ * Validates/sanitizes AI output before it can reach a farmer. Null = reject.
+ *
+ * La lógica vive en lib/diagnosis-gate.ts (compuerta anti-ficción P0,
+ * módulo puro y probable con mocks); aquí se conserva el nombre histórico
+ * que usa la ruta. Sin segunda mirada en `options`, la compuerta se
+ * abstiene de cerrar especie: una sola mirada ya no basta.
+ */
+export function sanitizeDiagnosis(raw: any, options: GateOptions = {}): any | null {
+  return applyDiagnosisGate(raw, options);
 }
 
-/** Validates/sanitizes AI output before it can reach a farmer. Null = reject. */
-export function sanitizeDiagnosis(raw: any): any | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const crop = text(raw.crop_detected, 120);
-  const condition = text(raw.condition_detected, 160);
-  const description = text(raw.description, 1500);
-  const confidence = Number(raw.confidence);
-  if (!crop || !condition || !description || !Number.isFinite(confidence)) return null;
-  const conf = Math.min(0.98, Math.max(0, confidence));
-  const severity = SEVERITIES.has(raw.severity_level) ? raw.severity_level : 'moderate';
-  const healthy = raw.is_healthy === true;
-  const treatments = raw.treatments && typeof raw.treatments === 'object' ? { ...raw.treatments } : {};
-  // No chemical dosage on healthy plants or low-confidence diagnoses.
-  if (healthy || conf < 0.6) {
-    treatments.chemical_commercial = {
-      active_ingredient: 'No aplicar producto químico con este nivel de certeza',
-      dosage_backpack_15L: 'Confirmar primero con un técnico agrícola o una foto más clara',
-      coverage_estimate: '', cost_estimate_fcfa: 0,
-    };
-    treatments.chemical = 'No aplicar producto químico sin confirmación técnica.';
-  }
-  return {
-    ...raw,
-    crop_detected: crop,
-    condition_detected: condition,
-    description,
-    is_healthy: healthy,
-    severity_level: healthy ? 'low' : severity,
-    severity_percentage: Math.min(100, Math.max(0, Number(raw.severity_percentage) || 0)),
-    confidence: conf,
-    symptoms: Array.isArray(raw.symptoms) ? raw.symptoms.slice(0, 8).map((s: unknown) => text(s, 240)).filter(Boolean) : [],
-    treatments,
-    safety_notice: 'Diagnóstico orientativo por IA. Confirma dosis y producto con la etiqueta oficial y un técnico agrícola antes de aplicar.',
-  };
-}
+export { GATE_THRESHOLDS, type DiagnosisStatus, type GateOptions } from '@/lib/diagnosis-gate';

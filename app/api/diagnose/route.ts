@@ -8,13 +8,18 @@ import { recordUsage } from '@/lib/usage';
 import { emitDiagnostico, emitRegistro } from '@/lib/crm-emitter';
 import sharp from 'sharp';
 
+// Cascada + doble mirada pueden encadenar varios intentos de proveedor.
+export const maxDuration = 60;
+
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
     const imageFile = formData.get('image') as File | null;
     const rawIdentity = String(formData.get('phone_number') || '').trim();
     const province = (formData.get('province') as string) || 'Bioko Norte';
-    const organ = (formData.get('organ') as string) || 'fruit';
+    // Órgano por defecto unknown: nunca asumir fruto/mazorca si el
+    // agricultor no lo indicó (eso empujaba a inventar mazorca de cacao).
+    const organ = (formData.get('organ') as string) || 'unknown';
     const isDemo = formData.get('is_demo') === 'true';
     const forceLocal = isDemo && formData.get('force_local') === 'true';
 
@@ -23,7 +28,7 @@ export async function POST(req: NextRequest) {
     }
     const PROVINCES = new Set(['Annobón','Bioko Norte','Bioko Sur','Centro Sur','Djibloho','Kie-Ntem','Litoral','Wele-Nzas']);
     const safeProvince = PROVINCES.has(province) ? province : 'Bioko Norte';
-    const safeOrgan = ['fruit','leaf','stem','plant'].includes(organ) ? organ : 'fruit';
+    const safeOrgan = ['fruit','leaf','stem','plant','unknown'].includes(organ) ? organ : 'unknown';
     // Guest-first identity: Android/iOS send an installation id
     // (android-<uuid>) in phone_number. A real phone is optional and
     // never required to scan; quota is enforced by IP + device below.
@@ -94,68 +99,104 @@ export async function POST(req: NextRequest) {
     const base64Image = buffer.toString('base64');
     const mimeType = isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg';
 
-    const organText = safeOrgan === 'fruit' ? 'fruto o mazorca' : organ === 'leaf' ? 'hoja o follaje' : organ === 'stem' ? 'tallo o tronco' : 'planta completa';
+    const organText = safeOrgan === 'fruit' ? 'fruto' : safeOrgan === 'leaf' ? 'hoja o follaje' : safeOrgan === 'stem' ? 'tallo o tronco' : safeOrgan === 'plant' ? 'planta completa' : 'no indicado';
     const CROP_NAMES: Record<string,string> = { cacao:'cacao', yuca:'yuca / mandioca', platano:'plátano / banano', cafe:'café robusta', palma:'palma aceitera', hortalizas:'hortalizas / tomate' };
     const cropHint = CROP_NAMES[String(formData.get('crop') || '')] || '';
 
-    const systemPrompt = `Eres el sistema central de diagnóstico agronómico y fitosanitario de "Agrónomo GE" para Guinea Ecuatorial (Bioko, Río Muni) y África Central y Occidental.
-Eres un fitopatólogo experto de nivel internacional (normas FAO / CABI Plantwise / Plantix) especializado en cultivos tropicales:
-- Cacao (Theobroma cacao): Mazorca negra (Phytophthora palmivora/megakarya), Moniliasis (Moniliophthora roreri), Escoba de bruja, Antracnosis, Chinches (Sahlbergella singularis / Distantiella theobroma), Barrenador del tallo.
-- Yuca / Mandioca (Manihot esculenta): Mosaico de la Yuca (Cassava Mosaic Virus CMD), Mancha parda, Bacteriosis vascular, Ácaro verde.
-- Plátano y Banano (Musa): Sigatoka Negra (Mycosphaerella fijiensis), Mal de Panamá (Fusarium oxysporum), Picudo negro (Cosmopolites sordidus).
-- Café Robusta (Coffea canephora): Roya del cafeto (Hemileia vastatrix), Broca del fruto (Hypothenemus hampei).
-- Palma Aceitera (Elaeis guineensis): Pudrición del cogollo, Marchitez por Fusarium, Anillo rojo.
-- Hortalizas y Frutales: Tizón tardío, Mosca blanca, Antracnosis de papaya y mango.
+    // Compuerta anti-ficción (P0): el prompt ya no obliga a rellenar un
+    // cultivo ni trae ejemplo de cacao que ancle la respuesta. Primero se
+    // declara si hay planta y la calidad de la foto; el cultivo puede ser
+    // null y abstenerse es una respuesta válida y preferible a inventar.
+    // Los umbrales los impone además el servidor (lib/diagnosis-gate.ts).
+    const systemPrompt = `Eres el sistema de diagnóstico agronómico de Agrotec para Guinea Ecuatorial (Bioko, Río Muni) y África Central y Occidental, con criterio de fitopatólogo (normas FAO / CABI Plantwise).
+Conoces, entre otros, estos cultivos y problemas frecuentes, pero la lista NO es cerrada y NO debes forzar la foto dentro de ella: si la foto muestra otro cultivo o frutal, nómbralo por lo que se ve; si no se puede asegurar, abstente con candidatos.
+- Café robusta (Coffea canephora): roya, broca del fruto.
+- Cacao (Theobroma cacao): mazorca negra, moniliasis, escoba de bruja, antracnosis, chinches.
+- Frutales (mango, papaya, aguacate, cítricos y otros): antracnosis, mosca de la fruta, manchas foliares.
+- Hortalizas (tomate y otras): tizón tardío, mosca blanca, manchas bacterianas.
+- Palma aceitera (Elaeis guineensis): pudrición del cogollo, marchitez por Fusarium, anillo rojo.
+- Plátano y banano (Musa): sigatoka negra, mal de Panamá, picudo negro.
+- Yuca / mandioca (Manihot esculenta): mosaico (CMD), mancha parda, bacteriosis, ácaro verde.
 
-El agricultor indica que está fotografiando: ${organText}.${cropHint ? ` Cultivo indicado por el agricultor: ${cropHint} (úsalo como contexto; si la foto muestra claramente otro cultivo, dilo en crop_detected).` : ''} Provincia: ${safeProvince}.
+${safeOrgan === 'unknown'
+  ? 'El agricultor NO indicó qué parte fotografió: declara tú plant_part_visible según lo que se vea en la foto. No asumas que es un fruto.'
+  : `El agricultor indica que fotografió: ${organText}. Contrástalo con la foto: si la foto muestra otra cosa, manda la foto y declara plant_part_visible según lo visible.`}${cropHint ? ` El agricultor cree que el cultivo es ${cropHint}, pero eso es solo contexto, NO evidencia: si la foto no lo muestra con claridad, no lo rellenes.` : ''} Provincia: ${safeProvince}.
 
-Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con un JSON válido con esta estructura:
+REGLAS DE VERDAD (obligatorias, por encima de completar el JSON):
+1. Primero mira si hay planta. Si la foto muestra suelo, cemento, una mano, una persona, un animal, un objeto o cualquier cosa sin hoja/fruto/planta identificable: is_plant=false, image_quality="no_planta", plant_part_visible="none", crop_candidates=[], crop_detected=null, condition_detected=null, treatments=null. Nunca inventes un cultivo para una foto sin planta.
+2. image_quality: "ok" solo si la parte de la planta se ve nítida, con luz suficiente y de cerca; "borrosa" si está desenfocada o movida; "oscura" si falta luz; "lejos" si la planta se ve pequeña o mezclada con el fondo; "no_planta" si no hay planta. Si la calidad no es "ok", no diagnostiques enfermedad ni des tratamiento: crop_detected=null y treatments=null.
+3. crop_candidates: hasta 3 especies candidatas con probabilidad honesta entre 0 y 1, ordenadas de mayor a menor. Si dudas entre dos especies parecidas, reparte la probabilidad entre ambas; no infles la primera.
+4. crop_detected solo si is_plant=true, la calidad es "ok" y la especie principal alcanza al menos 0.85 de probabilidad con margen claro sobre la segunda. En cualquier otro caso crop_detected=null y condition_detected=null, sin enfermedad ni tratamiento.
+5. condition_confidence es tu probabilidad honesta de la condición (enfermedad o sano) entre 0 y 1. Solo nombra enfermedad si la especie está asegurada y condition_confidence >= 0.75. Dosis química solo si condition_confidence >= 0.85; por debajo, el apartado químico debe decir que no se aplique producto sin confirmación.
+6. Describe solo síntomas visibles en la foto. No inventes síntomas, dosis ni productos que no puedas justificar con lo que se ve.
+
+Responde ÚNICAMENTE con un JSON válido con esta estructura (los valores entre comillas describen el contenido; usa null donde las reglas lo exijan):
 {
-  "crop_detected": "Nombre común del cultivo (ej: Cacao Forastero de Bioko)",
-  "scientific_name": "Nombre científico en cursiva/latín (ej: Theobroma cacao L.)",
-  "organ_analyzed": "${organText}",
-  "is_healthy": true o false,
-  "condition_detected": "Nombre común de la enfermedad, plaga o 'Cultivo Saludable'",
-  "pathogen_scientific": "Nombre científico del patógeno causal (ej: Phytophthora palmivora)",
-  "pathogen_category": "fungal" | "bacterial" | "viral" | "pest" | "deficiency" | "abiotic",
-  "severity_level": "low" | "moderate" | "critical",
-  "severity_percentage": 25,
-  "confidence": 0.96,
-  "description": "Explicación clara del diagnóstico y cómo afecta la producción",
-  "symptoms": [
-"Síntoma 1 visible",
-"Síntoma 2 visible"
+  "is_plant": true o false,
+  "plant_part_visible": "leaf" | "fruit" | "stem" | "flower" | "whole_plant" | "none" | "unknown",
+  "image_quality": "ok" | "borrosa" | "oscura" | "lejos" | "no_planta",
+  "crop_candidates": [
+    { "crop": "nombre común de la especie candidata principal", "probability": 0.0 },
+    { "crop": "segunda especie candidata", "probability": 0.0 },
+    { "crop": "tercera especie candidata", "probability": 0.0 }
   ],
+  "crop_detected": "nombre común del cultivo asegurado, o null si no se puede asegurar o no hay planta",
+  "scientific_name": "nombre científico del cultivo asegurado, o null",
+  "organ_analyzed": "parte analizada según la foto",
+  "is_healthy": true, false o null si no hay diagnóstico,
+  "condition_detected": "nombre común de la enfermedad o plaga, 'Cultivo Saludable', o null si no hay diagnóstico",
+  "pathogen_scientific": "nombre científico del patógeno causal, o null",
+  "pathogen_category": "fungal" | "bacterial" | "viral" | "pest" | "deficiency" | "abiotic" | null,
+  "severity_level": "low" | "moderate" | "critical" | null,
+  "severity_percentage": 0,
+  "condition_confidence": 0.0,
+  "confidence": 0.0,
+  "description": "explicación clara basada solo en lo visible; si te abstienes, el motivo en lenguaje de campo y cómo repetir la foto",
+  "symptoms": ["síntoma visible en la foto"],
   "differential_diagnoses": [
-{ "condition": "Condición alternativa 1", "probability": 0.15 },
-{ "condition": "Condición alternativa 2", "probability": 0.05 }
+    { "condition": "condición alternativa", "probability": 0.0 }
   ],
   "treatments": {
-"organic_home": {
-  "title": "Receta Casera Agroecológica (Bajo Coste)",
-  "recipe": "Instrucciones prácticas paso a paso con insumos disponibles en Guinea Ecuatorial (ceniza, neem, jabón, poda)",
-  "dosage_backpack_15L": "Dosis exacta por cada mochila pulverizadora de 15 Litros (en cucharadas soperas o medidas caseras)",
-  "cost_estimate": "0 - 500 FCFA (Insumos locales de finca)"
-},
-"chemical_commercial": {
-  "active_ingredient": "Nombre de la MATERIA ACTIVA oficial (ej: Oxicloruro de Cobre al 50% WP o Mancozeb 80%)",
-  "dosage_backpack_15L": "Dosis exacta en cucharadas o tapas dosificadoras por mochila de 15L (ej: 4 cucharadas soperas = 40g)",
-  "coverage_estimate": "~35 árboles adultos por mochila",
-  "cost_estimate_fcfa": 2000
-},
-"safety": {
-  "phi_days": 14,
-  "rei_hours": 24,
-  "ppe_required": ["Botas de goma", "Mascarilla de tela o filtro", "Guantes"]
-},
-"cultural_practices": [
-  "Práctica cultural 1 (ej: podar ramas bajas para ventilación)",
-  "Práctica cultural 2 (ej: retirar y enterrar mazorcas enfermas a 30cm)"
-],
-"biological": "Resumen para compatibilidad previa",
-"chemical": "Resumen para compatibilidad previa",
-"prevention": "Resumen para compatibilidad previa"
+    "organic_home": {
+      "title": "Receta Casera Agroecológica (Bajo Coste)",
+      "recipe": "instrucciones prácticas paso a paso con insumos disponibles en Guinea Ecuatorial",
+      "dosage_backpack_15L": "dosis por mochila pulverizadora de 15 litros en medidas caseras, solo si está justificada",
+      "cost_estimate": "estimación de coste en FCFA con insumos locales"
+    },
+    "chemical_commercial": {
+      "active_ingredient": "materia activa oficial registrada para ese cultivo y problema, o indicación de no aplicar sin confirmación",
+      "dosage_backpack_15L": "dosis exacta por mochila de 15 litros según etiqueta, solo si condition_confidence >= 0.85",
+      "coverage_estimate": "cobertura aproximada por mochila",
+      "cost_estimate_fcfa": 0
+    },
+    "safety": {
+      "phi_days": 0,
+      "rei_hours": 0,
+      "ppe_required": ["equipo de protección necesario"]
+    },
+    "cultural_practices": ["práctica cultural concreta para este caso"],
+    "biological": "resumen para compatibilidad previa",
+    "chemical": "resumen para compatibilidad previa",
+    "prevention": "resumen para compatibilidad previa"
   }
+}`;
+
+    // Segunda mirada independiente de especie: sin cultivo indicado, sin
+    // órgano declarado y sin el resultado de la primera, para que confirme
+    // de verdad. La ejecuta otro proveedor de la cascada (coste cero) y
+    // solo cuando la primera mirada cerraría especie.
+    const speciesPrompt = `Mira la foto adjunta y di solo qué planta se ve, sin diagnosticar enfermedad ni proponer tratamiento. Si no se ve una hoja, un fruto o una planta identificable (suelo, cemento, mano, persona, animal u objeto), dilo: no inventes un cultivo. Si la foto está borrosa, oscura o la planta se ve lejos, decláralo en image_quality. Reparte la probabilidad con honestidad entre hasta 3 especies candidatas; si dudas entre dos parecidas, no infles la primera.
+Responde ÚNICAMENTE con un JSON válido:
+{
+  "is_plant": true o false,
+  "plant_part_visible": "leaf" | "fruit" | "stem" | "flower" | "whole_plant" | "none" | "unknown",
+  "image_quality": "ok" | "borrosa" | "oscura" | "lejos" | "no_planta",
+  "crop_candidates": [
+    { "crop": "nombre común de la especie candidata principal", "probability": 0.0 },
+    { "crop": "segunda especie candidata", "probability": 0.0 },
+    { "crop": "tercera especie candidata", "probability": 0.0 }
+  ],
+  "crop_detected": "nombre común del cultivo si la especie principal alcanza al menos 0.85 con margen claro, o null en caso contrario"
 }`;
 
     // 3. Inferencia con proveedores gratuitos en cascada. Las claves viven solo
@@ -164,16 +205,21 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
     let aiProvider = 'unknown';
     let aiModel = 'unknown';
     let usedLocalModel = false;
+    let secondLook: { data: any; provider: string; model: string } | null = null;
+    let secondLookStatus: string = 'not_needed';
     try {
       if (forceLocal) throw new Error('force_local (verificación del modelo local)');
       const aiResult = await diagnoseWithFreeProviders({
         prompt: `${systemPrompt}\n\nPor favor analiza la imagen adjunta y devuelve ÚNICAMENTE el JSON requerido:`,
+        speciesPrompt,
         base64Image,
         mimeType,
       });
       diagnosticResult = aiResult.data;
       aiProvider = aiResult.provider;
       aiModel = aiResult.model;
+      secondLook = aiResult.secondLook;
+      secondLookStatus = aiResult.secondLookStatus;
     } catch (aiError: any) {
       // Último fallback: modelo local alojado en Vercel (sin cuota ni claves).
       try {
@@ -193,15 +239,52 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
       }
     }
 
-    const sanitized = sanitizeDiagnosis(diagnosticResult);
+    // Compuerta anti-ficción en servidor: umbrales de especie/condición/
+    // dosis y doble mirada. Sin segunda confirmación (salvo modelo local,
+    // fuente única declarada, o AGROTEC_ALLOW_SINGLE_LOOK=true fijado por
+    // el propietario) no se cierra especie.
+    const allowSingleLook = process.env.AGROTEC_ALLOW_SINGLE_LOOK === 'true';
+    const sanitized = sanitizeDiagnosis(diagnosticResult, {
+      secondLook: secondLook?.data ?? null,
+      secondLookProvider: secondLook?.provider ?? null,
+      secondLookModel: secondLook?.model ?? null,
+      requireSecondLook: !usedLocalModel && !allowSingleLook,
+      source: usedLocalModel ? 'local_model' : 'cascade',
+    });
     if (!sanitized) {
       return NextResponse.json({ error: 'Diagnóstico no concluyente. Haz una foto más clara de la planta.', requires_subscription: false }, { status: 422 });
     }
     diagnosticResult = sanitized;
 
-    let diagnosisSaved = false;
+    // Abstención / no es planta: respuesta clara con HTTP 200 (la app
+    // 3.16.22 se abstiene por confidence=0 y la 3.17.0 lee
+    // diagnosis_status), SIN guardar como diagnóstico, SIN alerta, SIN
+    // respaldo y SIN descontar escaneo. Solo se registra el consumo de
+    // cuota del proveedor para el monitor de uso.
+    if (diagnosticResult.diagnosis_status !== 'diagnostico') {
+      if (!usedLocalModel) await recordUsage('diagnose');
+      return NextResponse.json({
+        success: true,
+        status: diagnosticResult.diagnosis_status,
+        diagnosis_status: diagnosticResult.diagnosis_status,
+        data: diagnosticResult,
+        diagnosis_id: null,
+        quota_remaining: 'PRO',
+        scan_discounted: false,
+        saved: false,
+        diagnosis_mode: usedLocalModel ? 'local_model' : 'api_cascade',
+        ai_provider: aiProvider,
+        ai_model: aiModel,
+        second_look_status: secondLookStatus,
+        second_look_provider: secondLook?.provider ?? null,
+        second_look_model: secondLook?.model ?? null,
+      });
+    }
+
     // 5. Guardar diagnóstico en TURSO (las demos no se guardan ni alertan) (Base de datos primaria de 9 GB)
     const diagnosisId = crypto.randomUUID();
+    let savedDiagnosis = false;
+    let scanDiscounted = false;
     if (!isDemo) try {
       await executeTurso(
         `INSERT INTO plant_diagnoses (
@@ -225,7 +308,7 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
           safeProvince
         ]
       );
-      diagnosisSaved = true;
+      savedDiagnosis = true;
 
       // Descontar escaneo solo si no es demo y no tiene suscripción activa
       if (!isDemo && !isSubscribed && !usedLocalModel && freeLeft > 0) {
@@ -233,6 +316,7 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
           'UPDATE profiles SET free_scans_remaining = MAX(0, free_scans_remaining - 1) WHERE phone_number = ?;',
           [cleanPhone]
         );
+        scanDiscounted = true;
       }
 
       // Si la severidad es crítica o alta, registrar alerta epidemiológica
@@ -270,7 +354,7 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
 
     if (!usedLocalModel) await recordUsage('diagnose');
     // CRM AiDA: solo diagnóstico guardado y con identidad real (no invitado/demo)
-    if (!isDemo && diagnosisSaved && isPhone) {
+    if (!isDemo && savedDiagnosis && isPhone) {
       emitDiagnostico({
         diagnosisId, phone: cleanPhone,
         cultivo: diagnosticResult.crop_detected,
@@ -283,12 +367,19 @@ Debes analizar minuciosamente la muestra botánica y responder ÚNICAMENTE con u
     }
     return NextResponse.json({
       success: true,
+      status: diagnosticResult.diagnosis_status,
+      diagnosis_status: diagnosticResult.diagnosis_status,
       data: diagnosticResult,
       diagnosis_id: diagnosisId,
       quota_remaining: 'PRO',
+      scan_discounted: scanDiscounted,
+      saved: savedDiagnosis,
       diagnosis_mode: usedLocalModel ? 'local_model' : 'api_cascade',
       ai_provider: aiProvider,
-      ai_model: aiModel
+      ai_model: aiModel,
+      second_look_status: secondLookStatus,
+      second_look_provider: secondLook?.provider ?? null,
+      second_look_model: secondLook?.model ?? null,
     });
 
   } catch (error: any) {

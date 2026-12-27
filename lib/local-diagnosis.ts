@@ -173,7 +173,23 @@ export async function diagnoseWithLocalModel(
   const probabilities: Record<string, number> = {};
   ranked.forEach(({ label, p }) => { probabilities[label] = Number(p.toFixed(4)); });
 
-  const organText = organ === 'fruit' ? 'fruto o mazorca' : organ === 'leaf' ? 'hoja o follaje' : organ === 'stem' ? 'tallo o tronco' : 'planta completa';
+  const organText = organ === 'fruit' ? 'fruto o mazorca' : organ === 'leaf' ? 'hoja o follaje' : organ === 'stem' ? 'tallo o tronco' : organ === 'plant' ? 'planta completa' : 'no indicado';
+  // Candidatos de especie para la compuerta anti-ficción: probabilidad por
+  // cultivo agregando clases del mismo cultivo (tizón+roya = maíz). La
+  // clase «healthy» no identifica especie y no entra como candidata.
+  const cropByLabel: Record<string, string | null> = {
+    bean_spot: 'Frijol', cassava_mosaic: 'Yuca / Mandioca', healthy: null,
+    maize_blight: 'Maíz', maize_rust: 'Maíz',
+  };
+  const cropProb = new Map<string, number>();
+  for (const { label, p } of ranked) {
+    const crop = cropByLabel[label];
+    if (crop) cropProb.set(crop, (cropProb.get(crop) ?? 0) + p);
+  }
+  const cropCandidates = Array.from(cropProb.entries())
+    .map(([crop, probability]) => ({ crop, probability: Number(probability.toFixed(4)) }))
+    .sort((a, b) => b.probability - a.probability)
+    .slice(0, 3);
   const base = {
     organ_analyzed: organText,
     diagnosis_mode: 'local_model',
@@ -186,12 +202,19 @@ export async function diagnoseWithLocalModel(
     local_probabilities: probabilities,
   };
 
-  if (organ !== 'leaf' || top.p < CONFIDENCE_THRESHOLD) { // entrenado solo con hojas
+  // Entrenado solo con hojas. Órgano no indicado (unknown, nuevo defecto)
+  // se intenta igual con el umbral alto; fruto/tallo/planta explícitos no.
+  if ((organ !== 'leaf' && organ !== 'unknown') || top.p < CONFIDENCE_THRESHOLD) {
     return {
       probabilities,
       data: {
         ...base,
-        crop_detected: 'No concluyente',
+        // Compuerta anti-ficción: sin especie cerrada ni planta confirmada.
+        is_plant: null,
+        plant_part_visible: organ === 'fruit' || organ === 'stem' ? organ : 'unknown',
+        image_quality: organ === 'leaf' || organ === 'unknown' ? 'desconocida' : 'ok',
+        crop_candidates: cropCandidates,
+        crop_detected: null,
         scientific_name: '',
         is_healthy: false,
         condition_detected: 'Diagnóstico local no concluyente',
@@ -200,8 +223,9 @@ export async function diagnoseWithLocalModel(
         severity_level: 'low',
         severity_percentage: 0,
         confidence: Number(Math.min(top.p, 0.6).toFixed(2)),
+        condition_confidence: Number(Math.min(top.p, 0.6).toFixed(2)),
         description:
-          organ !== 'leaf'
+          organ !== 'leaf' && organ !== 'unknown'
           ? 'Las API gratuitas no respondieron y el modelo local alojado en el servidor solo clasifica hojas de frijol, yuca y maíz; no diagnostica frutos, tallos ni cacao. No se inventa una enfermedad: reintenta cuando vuelva la cuota gratuita o fotografía una hoja si el cultivo es yuca, maíz o frijol.'
           : 'Las API gratuitas no respondieron y el modelo local alojado en el servidor no reconoció la foto con suficiente confianza dentro de sus 5 clases (frijol, yuca y maíz). No se inventa una enfermedad: repite la foto de una hoja con buena luz o reintenta cuando vuelva la cuota gratuita.',
         symptoms: ['Sin coincidencia clara con las clases del modelo local'],
@@ -227,7 +251,15 @@ export async function diagnoseWithLocalModel(
     probabilities,
     data: {
       ...base,
-      crop_detected: info.crop,
+      // Compuerta anti-ficción: la clase «healthy» no identifica especie,
+      // así que no cierra cultivo; las clases de enfermedad sí, con los
+      // candidatos agregados por cultivo y condición capada a 0,78 (la
+      // dosis química queda fuera por umbral, como debe ser).
+      is_plant: true,
+      plant_part_visible: 'leaf',
+      image_quality: 'ok',
+      crop_candidates: info.healthy ? [] : cropCandidates,
+      crop_detected: info.healthy ? null : info.crop,
       scientific_name: info.scientific,
       is_healthy: info.healthy,
       condition_detected: info.condition,
@@ -236,6 +268,7 @@ export async function diagnoseWithLocalModel(
       severity_level: info.severity,
       severity_percentage: info.healthy ? 0 : 25,
       confidence: Number(Math.min(top.p, CONFIDENCE_CAP).toFixed(2)),
+      condition_confidence: Number(Math.min(top.p, CONFIDENCE_CAP).toFixed(2)),
       description:
         `Diagnóstico de respaldo con el modelo local alojado en el servidor (sin gastar cuota de API). ` +
         `Coincide con «${info.condition}» dentro de su alcance limitado de 5 clases; confirma con observación en campo o un agrónomo antes de tratar.`,
