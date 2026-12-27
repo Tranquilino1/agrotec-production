@@ -96,12 +96,37 @@ const SPECIES_SYNONYMS: Record<string, string> = {
   musa: 'platano',
   'coffea canephora': 'cafe',
   'coffea arabica': 'cafe',
+  'coffea liberica': 'cafe',
+  coffea: 'cafe',
+  cafeto: 'cafe',
+  'cafe robusta': 'cafe',
+  'cafe arabica': 'cafe',
+  'cafe arabigo': 'cafe',
   'elaeis guineensis': 'palma aceitera',
+  palma: 'palma aceitera',
   'zea mays': 'maiz',
   'phaseolus vulgaris': 'frijol',
   'carica papaya': 'papaya',
   'persea americana': 'aguacate',
   'solanum lycopersicum': 'tomate',
+  tomatera: 'tomate',
+  'citrus sinensis': 'naranja',
+  'citrus x sinensis': 'naranja',
+  naranjo: 'naranja',
+  'citrus limon': 'limon',
+  limonero: 'limon',
+  'citrus reticulata': 'mandarina',
+  mandarino: 'mandarina',
+  'capsicum annuum': 'pimiento',
+  capsicum: 'pimiento',
+  'pimiento morron': 'pimiento',
+  'ananas comosus': 'pina',
+  'colocasia esculenta': 'malanga',
+  'dioscorea': 'name',
+  'allium cepa': 'cebolla',
+  'allium sativum': 'ajo',
+  'abelmoschus esculentus': 'okra',
+  quimbombo: 'okra',
 };
 
 export function speciesKey(name: unknown): string {
@@ -259,7 +284,7 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
     if (p !== null) candidates = [{ crop: text(raw.crop_detected, 120), probability: p }];
   }
 
-  const conditionConfidence =
+  let conditionConfidence =
     prob(raw.condition_confidence ?? raw.confidence) ?? 0;
   const firstSpecies = candidates[0]?.probability ?? 0;
   const firstMargin = marginOf(candidates);
@@ -362,8 +387,13 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
     });
   }
 
-  // --- Calidad: borrosa/oscura/lejos/desconocida -> pedir repetir.
-  if (quality !== 'ok') {
+  // --- Calidad media con especie dominante y acuerdo independiente:
+  // identifica especie y sano/probable sin dosis (Aris: imagen calidad
+  // media debe detectarse). Sin acuerdo, repetir.
+  const mediumQualityOk =
+    quality !== 'ok' && quality !== 'desconocida' && Boolean(second) && !discrepancy &&
+    firstSpecies >= 0.7 && firstMargin >= 0.35;
+  if (quality !== 'ok' && !mediumQualityOk) {
     return abstentionBase({
       ...common,
       status: 'abstencion_calidad',
@@ -430,7 +460,7 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
   // Enfermedad y dosis siguen sin inventarse.
   const dominantClear = firstSpecies >= 0.7 && firstMargin >= 0.35;
   const singleDominant = firstSpecies >= 0.9 && firstMargin >= 0.5;
-  const clearSpecies = dominantClear && (Boolean(second) || singleDominant);
+  const clearSpecies = dominantClear && (second ? (secondSummary?.crop_candidates?.[0]?.probability ?? 0) >= 0.5 : singleDominant);
 
   // --- Umbral de especie (confianza efectiva y margen). Especie clara
   // dominante con acuerdo también cierra y sigue a sano/enfermo abajo.
@@ -484,6 +514,7 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
   const declaredSick =
     raw.is_healthy === false ||
     (Boolean(rawCondition) && !/saludable|sano|sin s[ií]ntomas/i.test(rawCondition));
+  if (quality !== 'ok') conditionConfidence = Math.min(conditionConfidence, 0.74);
   const healthy = declaredHealthy || (!declaredSick && symptoms.length === 0);
   const probable = conditionConfidence < GATE_THRESHOLDS.condition;
   const baseCondition = healthy

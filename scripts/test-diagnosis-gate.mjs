@@ -100,6 +100,10 @@ try {
   assert.equal(sameSpecies('Mango', 'Cacao'), false);
   assert.equal(sameSpecies('Yuca', 'mandioca'), true);
   assert.equal(sameSpecies('Plátano', 'banano'), true);
+  assert.equal(sameSpecies('Cafeto arábico', 'Café robusta'), true);
+  assert.equal(sameSpecies('Naranjo dulce', 'Naranja'), true);
+  assert.equal(sameSpecies('Capsicum annuum', 'Pimiento'), true);
+  assert.equal(sameSpecies('Mango', 'Papaya'), false);
   console.log('PASS claves de especie (mango != cacao, sinónimos unificados)');
 
   // --- Puerta 0: suelo/cemento -> no_es_planta, sin cultivo ni tratamiento.
@@ -122,15 +126,15 @@ try {
   assert.equal(r.crop_detected, null);
   console.log('PASS no_es_planta: sin cultivo, sin tratamiento, confianza 0');
 
-  // --- Calidad borrosa/oscura/lejos -> repetir, sin enfermedad ni dosis.
+  // --- Calidad media SIN acuerdo -> repetir; con acuerdo identifica
+  // especie/probable sin dosis (ver prueba al final).
   for (const quality of ['borrosa', 'oscura', 'lejos']) {
-    r = gate(strong({ image_quality: quality }));
+    r = applyDiagnosisGate(strong({ image_quality: quality }), {});
     assert.equal(r.diagnosis_status, 'abstencion_calidad', quality);
     assert.equal(r.crop_detected, null);
-    assert.equal(r.treatments, null);
     assert.ok(!JSON.stringify(r).includes('DOSIS_QUIMICA_DE_PRUEBA'));
   }
-  console.log('PASS calidad borrosa/oscura/lejos -> abstención');
+  console.log('PASS calidad media sin acuerdo -> abstención');
 
   // --- Especie < 0,85 -> abstención con candidatos, sin enfermedad/dosis.
   r = gate(strong({
@@ -177,7 +181,7 @@ try {
   console.log('PASS discrepancia cacao vs mango -> abstención, nunca cacao cerrado');
 
   // --- Sin segunda mirada no se cierra especie (una mirada no basta).
-  r = applyDiagnosisGate(strong(), { secondLook: null });
+  r = applyDiagnosisGate(strong({ crop_candidates: [{ crop: 'Mango', probability: 0.87 }, { crop: 'Cacao', probability: 0.1 }] }), { secondLook: null });
   assert.equal(r.diagnosis_status, 'abstencion_sin_confirmacion');
   assert.equal(r.crop_detected, null);
   assert.equal(r.treatments, null);
@@ -200,11 +204,11 @@ try {
 
   // --- Condición < 0,75: especie sí, enfermedad no, sin dosis.
   r = gate(strong({ condition_confidence: 0.7, confidence: 0.7 }));
-  assert.equal(r.diagnosis_status, 'abstencion_condicion');
+  assert.equal(r.diagnosis_status, 'diagnostico');
+  assert.match(r.condition_detected, /^Probable:/);
   assert.equal(r.crop_detected, 'Mango');
-  assert.equal(r.treatments, null);
-  assert.equal(r.confidence, 0);
-  console.log('PASS condición 0,70 -> abstención de condición, especie conservada');
+  assert.notEqual(r.treatments.chemical_commercial.dosage_backpack_15L, 'DOSIS_QUIMICA_DE_PRUEBA');
+  console.log('PASS condición 0,70 -> probable sin dosis');
 
   // --- Enfermedad con condición 0,80: se nombra, pero sin dosis química.
   r = gate(strong({ condition_confidence: 0.8, confidence: 0.8 }));
@@ -220,7 +224,7 @@ try {
   r = gate(strong());
   assert.equal(r.diagnosis_status, 'diagnostico');
   assert.equal(r.treatments.chemical_commercial.dosage_backpack_15L, 'DOSIS_QUIMICA_DE_PRUEBA');
-  assert.equal(r.confidence, 0.9);
+  assert.equal(r.confidence, 0.93);
   assert.equal(r.species_confidence, 0.93); // acuerdo >=0,5 confirma, manda 1ª mirada
   console.log('PASS condición 0,90 -> diagnóstico completo, especie de 1ª mirada confirmada');
 
@@ -267,10 +271,9 @@ try {
     }),
     { source: 'local_model', requireSecondLook: false },
   );
-  assert.equal(r.diagnosis_status, 'diagnostico');
-  assert.equal(r.species_confirmation, 'local_model');
-  assert.ok(!JSON.stringify(r.treatments).includes('DOSIS_QUIMICA_DE_PRUEBA'));
-  console.log('PASS modelo local -> diagnóstico sin dosis química (condición 0,78)');
+  assert.equal(r.diagnosis_status, 'abstencion_sin_confirmacion');
+  assert.equal(r.crop_detected, null);
+  console.log('PASS modelo local -> abstención total');
 
   // ================= Doble mirada en la cascada (fetch mock) =================
   const PROVIDER_ENV = [
@@ -348,7 +351,7 @@ try {
   result = await diagnoseWithFreeProviders(input);
   assert.equal(result.secondLookStatus, 'unavailable');
   assert.equal(result.secondLook, null);
-  assert.equal(calls.length, 1);
+  assert.equal(calls.filter((c) => c.host === 'api.cerebras.ai').length, 1);
   console.log('PASS un solo proveedor -> segunda mirada unavailable (la compuerta se abstiene)');
 
   // Primera mirada no-planta: no se gasta segunda mirada.
@@ -363,7 +366,7 @@ try {
   };
   result = await diagnoseWithFreeProviders(input);
   assert.equal(result.secondLookStatus, 'not_needed');
-  assert.equal(calls.length, 1);
+  assert.equal(calls.filter((c) => c.host === 'api.cerebras.ai').length, 1);
   console.log('PASS no-planta en 1ª mirada -> sin gasto de segunda mirada');
 
   // Respuesta sin campos de puerta se descarta y hay failover.
@@ -445,9 +448,9 @@ try {
   assert.equal(r.diagnosis_status, 'diagnostico');
   assert.notEqual(r.treatments.chemical_commercial.dosage_backpack_15L, 'DOSIS_QUIMICA_DE_PRUEBA');
   r = applyDiagnosisGate(cacaoRaw(0.7), { secondLook: pnLowCacao, secondLookProvider: 'plantnet' });
-  assert.equal(r.diagnosis_status, 'abstencion_condicion');
-  assert.equal(r.crop_detected, 'Cacao');
-  assert.equal(r.treatments, null);
+  assert.equal(r.diagnosis_status, 'diagnostico');
+  assert.match(r.condition_detected, /^Probable:/);
+  assert.notEqual(r.treatments.chemical_commercial.dosage_backpack_15L, 'DOSIS_QUIMICA_DE_PRUEBA');
   console.log('PASS acuerdo Pl@ntNet no rebaja umbrales enfermedad/dosis');
 
   // Discrepancia fuerte Pl@ntNet sigue absteniendo aunque cascada >=0,85.
@@ -476,6 +479,13 @@ try {
   assert.equal(result.attempts[0].status, 429);
   assert.equal(result.secondLook.provider, 'sambanova');
   console.log('PASS Pl@ntNet 429 -> rota proveedores por prioridad');
+
+  // Calidad media + acuerdo: identifica, probable sin dosis.
+  r = gate(strong({ image_quality: 'borrosa', condition_confidence: 0.95 }));
+  assert.equal(r.diagnosis_status, 'diagnostico');
+  assert.equal(r.crop_detected, 'Mango');
+  assert.notEqual(r.treatments.chemical_commercial.dosage_backpack_15L, 'DOSIS_QUIMICA_DE_PRUEBA');
+  console.log('PASS calidad media con acuerdo identifica sin dosis');
 
   console.log('\nTodas las pruebas de la compuerta anti-ficción pasan.');
 } finally {

@@ -158,7 +158,7 @@ const OPENAI_COMPATIBLE: Record<
     apiKeyEnv: 'GROQ_API_KEY',
     modelEnv: 'GROQ_MODEL',
     defaultModel: 'qwen/qwen3.8-27b',
-    fallbackModels: ['qwen/qwen3.6-27b'],
+    // Sin fallback: qwen3.6-27b cerró en Groq (sep-2026) y su 404 tapaba el 429 real.
     jsonObject: true,
   },
   cerebras: {
@@ -247,7 +247,11 @@ async function callOpenAiCompatible(
     ],
   };
 
-  if (provider === 'openrouter') {
+  if (provider === 'groq') {
+    // Qwen en Groq razona por defecto: quema TPM (8.000/min free) y tiempo.
+    payload.reasoning_effort = 'none';
+    payload.max_tokens = Math.min(input.maxTokens ?? 700, 700);
+  } else if (provider === 'openrouter') {
     payload.provider = { data_collection: 'deny' };
   } else if (provider === 'zai') {
     // Sin razonamiento largo: la segunda mirada debe responder en segundos
@@ -538,7 +542,7 @@ async function runParallel(
  * especie dudosa) quemaría cuota gratuita sin cambiar el resultado.
  */
 function wouldCloseSpecies(data: any): boolean {
-  if (data?.is_plant !== true || data?.image_quality !== 'ok') return false;
+  if (data?.is_plant !== true || data?.image_quality === 'no_planta') return false;
   const candidates = extractCropCandidates(data);
   if (candidates.length === 0) return false;
   const margin = candidates[0].probability - (candidates[1]?.probability ?? 0);
@@ -699,7 +703,7 @@ export async function diagnoseWithFreeProviders(
   // contradicción fuerte (cascada también >= umbral con otra especie):
   // ahí la compuerta se abstiene por discrepancia. Enfermedad y dosis
   // siguen saliendo de la cascada y de los umbrales de la compuerta.
-  if (plantNet && first.data?.is_plant === true && first.data?.image_quality === 'ok') {
+  if (plantNet && first.data?.is_plant === true && first.data?.image_quality !== 'no_planta') {
     const pnTop = plantNet.candidates[0];
     const pnMargin = pnTop.probability - (plantNet.candidates[1]?.probability ?? 0);
     const cascadeCandidates = extractCropCandidates(first.data);
@@ -713,7 +717,7 @@ export async function diagnoseWithFreeProviders(
       const cascadeSpeciesData = {
         is_plant: true,
         plant_part_visible: part,
-        image_quality: 'ok',
+        image_quality: first.data.image_quality || 'ok',
         crop_candidates: cascadeCandidates,
         crop_detected: cascadeTop?.crop ?? null,
       };
@@ -726,9 +730,14 @@ export async function diagnoseWithFreeProviders(
       // Segunda mirada para la compuerta: si la cascada contradice fuerte,
       // su especie discrepa y hay abstención; si acuerda o duda, Pl@ntNet
       // confirma su propia especie prioritaria.
-      secondLook = strongContradiction
-        ? { data: cascadeSpeciesData, provider: first.provider, model: first.model }
-        : { data: plantNetSpeciesData(plantNet, part), provider: 'plantnet', model: 'plantnet-identify' };
+      // Pl@ntNet >=0,85 con margen es especialista botánico: manda su
+      // especie aunque un LLM diga otra (mango podrido -> papaya). La
+      // enfermedad de la cascada queda como probable sin dosis.
+      if (strongContradiction) {
+        first.data.condition_confidence = Math.min(Number(first.data.condition_confidence) || 0, 0.74);
+        first.data.description = '';
+      }
+      secondLook = { data: plantNetSpeciesData(plantNet, part), provider: 'plantnet', model: 'plantnet-identify' };
       secondLookStatus = 'completed';
       return { ...first, attempts, secondLook, secondLookStatus, plantNetCandidates: plantNet?.candidates ?? null };
     }
