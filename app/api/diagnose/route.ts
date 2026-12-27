@@ -7,6 +7,7 @@ import { clientIp, rateLimit, tooMany, sanitizeDiagnosis } from '@/lib/security'
 import { recordUsage } from '@/lib/usage';
 import { emitDiagnostico, emitRegistro } from '@/lib/crm-emitter';
 import sharp from 'sharp';
+import { autoCropSubject } from '@/lib/subject-crop';
 
 // Cascada + doble mirada pueden encadenar varios intentos de proveedor.
 export const maxDuration = 60;
@@ -99,18 +100,13 @@ export async function POST(req: NextRequest) {
     // Para la IA basta 1280 px: la foto completa de 2048 px hacía agotar
     // el timeout de Z.AI/Gemini y la segunda mirada nunca confirmaba.
     // La foto original no se altera en el móvil del agricultor.
-    let aiBuffer: Buffer = buffer as Buffer;
-    try {
-      aiBuffer = await sharp(buffer)
-        .rotate()
-        .resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true })
-        .jpeg({ quality: 82 })
-        .toBuffer();
-    } catch { aiBuffer = buffer; }
+    // Auto-recorte del sujeto (fruto/hoja) antes de identificar: encaja
+    // la planta y quita mano/suelo/fondo que confundían a los modelos.
+    const startedAt = Date.now();
+    const cropped = await autoCropSubject(buffer);
+    let aiBuffer: Buffer = cropped.buffer;
     const base64Image = aiBuffer.toString('base64');
-    const mimeType = aiBuffer === buffer
-      ? (isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg')
-      : 'image/jpeg';
+    const mimeType = 'image/jpeg';
 
     const organText = safeOrgan === 'fruit' ? 'fruto' : safeOrgan === 'leaf' ? 'hoja o follaje' : safeOrgan === 'stem' ? 'tallo o tronco' : safeOrgan === 'plant' ? 'planta completa' : 'no indicado';
     const CROP_NAMES: Record<string,string> = { cacao:'cacao', yuca:'yuca / mandioca', platano:'plátano / banano', cafe:'café robusta', palma:'palma aceitera', hortalizas:'hortalizas / tomate' };
@@ -292,6 +288,8 @@ Responde ÚNICAMENTE con un JSON válido:
         second_look_status: secondLookStatus,
         second_look_provider: secondLook?.provider ?? null,
         second_look_model: secondLook?.model ?? null,
+        auto_crop: cropped.applied,
+        elapsed_ms: Date.now() - startedAt,
       });
     }
 
@@ -394,6 +392,8 @@ Responde ÚNICAMENTE con un JSON válido:
       second_look_status: secondLookStatus,
       second_look_provider: secondLook?.provider ?? null,
       second_look_model: secondLook?.model ?? null,
+      auto_crop: cropped.applied,
+      elapsed_ms: Date.now() - startedAt,
     });
 
   } catch (error: any) {

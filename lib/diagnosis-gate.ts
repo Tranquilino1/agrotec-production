@@ -344,8 +344,7 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
       speciesConfidence: 0,
       speciesMargin: 0,
       conditionLabel: 'No es una planta',
-      description:
-        'En la foto no se ve una planta, una hoja ni un fruto que pueda analizar, así que no hay diagnóstico. Repite la foto enfocando la hoja o el fruto afectado, de cerca y con buena luz.',
+      description: 'Repite la foto a una hoja o fruto.',
       reason: 'no_planta',
     });
   }
@@ -358,8 +357,8 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
       isPlant,
       quality,
       part,
-      conditionLabel: 'No puedo asegurarlo',
-      description: `${QUALITY_TEXT[quality]} Repite la foto de cerca, con buena luz y enfocando una sola hoja o fruto.`,
+      conditionLabel: 'No asegurado',
+      description: 'Repite la foto de cerca y con buena luz.',
       reason: `calidad_${quality}`,
     });
   }
@@ -372,9 +371,8 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
       isPlant,
       quality,
       part: part === 'none' ? 'unknown' : part,
-      conditionLabel: 'No puedo asegurarlo',
-      description:
-        'No puedo asegurar que en la foto se vea una planta identificable. Repite la foto de cerca, con buena luz y enfocando una sola hoja o fruto.',
+      conditionLabel: 'No asegurado',
+      description: 'Repite la foto de cerca y con buena luz.',
       reason: 'planta_no_confirmada',
     });
   }
@@ -388,8 +386,8 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
       isPlant,
       quality,
       part,
-      conditionLabel: 'No puedo asegurarlo',
-      description: `El análisis no es coherente consigo mismo (dice «${declaredCrop}» pero su candidato principal es «${candidates[0].crop}»), así que no cierro ninguna especie. Repite la foto de cerca y con buena luz.`,
+      conditionLabel: 'No asegurado',
+      description: 'Repite la foto de cerca y con buena luz.',
       reason: 'incoherencia_interna',
     });
   }
@@ -404,11 +402,11 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
       isPlant,
       quality,
       part,
-      conditionLabel: 'No puedo asegurarlo',
+      conditionLabel: 'No asegurado',
       description:
         names.length === 2
-          ? `Dos miradas independientes no coinciden: parece ${names[0]} o ${names[1]}. No voy a cerrar una especie a la suerte. Acércate, enfoca una sola hoja o fruto con buena luz y repite la foto.`
-          : 'Dos miradas independientes no coinciden en qué planta es. No voy a cerrar una especie a la suerte. Acércate, enfoca una sola hoja o fruto con buena luz y repite la foto.',
+          ? `Podría ser ${names[0]} o ${names[1]}. Repite la foto de cerca.`
+          : 'Repite la foto de cerca y con buena luz.',
       reason: 'discrepancia_doble_mirada',
     });
   }
@@ -422,11 +420,11 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
       isPlant,
       quality,
       part,
-      conditionLabel: 'No puedo asegurarlo',
+      conditionLabel: 'No asegurado',
       description:
         topNames.length > 0
-          ? `No puedo asegurar la especie con esta foto (candidatos: ${topNames.join(' o ')}). Sin especie segura no diagnostico enfermedad ni doy dosis. Repite la foto de cerca, con buena luz y enfocando una sola hoja o fruto.`
-          : 'No puedo asegurar la especie con esta foto. Sin especie segura no diagnostico enfermedad ni doy dosis. Repite la foto de cerca, con buena luz y enfocando una sola hoja o fruto.',
+          ? `Podría ser ${topNames.join(' o ')}. Repite la foto de cerca.`
+          : 'Repite la foto de cerca y con buena luz.',
       reason: 'especie_bajo_umbral',
     });
   }
@@ -439,9 +437,8 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
       isPlant,
       quality,
       part,
-      conditionLabel: 'No puedo asegurarlo',
-      description:
-        'Solo una mirada pudo analizar la foto y no hubo un segundo proveedor que confirmara la especie, así que no la cierro. Reintenta en unos minutos o repite la foto de cerca y con buena luz.',
+      conditionLabel: 'No asegurado',
+      description: 'Reintenta en unos minutos.',
       reason: 'sin_segunda_mirada',
     });
   }
@@ -466,8 +463,8 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
       isPlant,
       quality,
       part,
-      conditionLabel: 'No puedo asegurar la enfermedad',
-      description: `La planta parece ${cropDetected}, pero con esta foto no puedo asegurar qué enfermedad tiene ni si está sana. No apliques ningún producto todavía: repite la foto de la parte afectada, de cerca y con buena luz, o consulta a un técnico de tu zona.`,
+      conditionLabel: 'Enfermedad no asegurada',
+      description: `${cropDetected}. Enfermedad no asegurada: repite la foto de la parte afectada.`,
       reason: 'condicion_bajo_umbral',
       cropDetected,
       scientificName,

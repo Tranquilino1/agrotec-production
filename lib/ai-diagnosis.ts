@@ -53,9 +53,9 @@ export type DiagnosisProviderResult = {
 // Ahora: deadline global de 50 s, Pl@ntNet y cascada EN PARALELO, timeout
 // por intento acotado por el tiempo restante y sin empezar intentos que
 // ya no caben. La respuesta llega siempre antes del corte de Vercel.
-const PROVIDER_TIMEOUT_MS = 15_000;
-const PLANTNET_TIMEOUT_MS = 12_000;
-const TOTAL_BUDGET_MS = 50_000;
+const PROVIDER_TIMEOUT_MS = 4_500;
+const PLANTNET_TIMEOUT_MS = 4_500;
+const TOTAL_BUDGET_MS = 9_800;
 
 function remainingMs(deadline: number | undefined, cap: number): number {
   if (!deadline) return cap;
@@ -233,7 +233,7 @@ async function callOpenAiCompatible(
     model,
     ...(provider === 'openrouter' ? { models: models.slice(0, 3) } : {}),
     temperature: 0.1,
-    max_tokens: input.maxTokens ?? 1800,
+    max_tokens: input.maxTokens ?? 1100,
     ...(config.jsonObject ? { response_format: { type: 'json_object' } } : {}),
     messages: [
       {
@@ -292,7 +292,7 @@ async function callGemini(input: ProviderCall): Promise<{ data: any; model: stri
     generationConfig: {
       temperature: 0.1,
       responseMimeType: 'application/json',
-      maxOutputTokens: input.maxTokens ?? 1800,
+      maxOutputTokens: input.maxTokens ?? 1100,
     },
   });
   // Mismo timeout por intento que el resto de proveedores.
@@ -338,7 +338,7 @@ async function callCloudflare(input: ProviderCall): Promise<{ data: any; model: 
           },
         ],
         temperature: 0.1,
-        max_tokens: input.maxTokens ?? 1800,
+        max_tokens: input.maxTokens ?? 1100,
       }),
     },
     remainingMs(input.deadline, PROVIDER_TIMEOUT_MS),
@@ -424,6 +424,66 @@ async function runCascade(
         message: String(error?.message || error).slice(0, 180),
       });
     }
+  }
+  return null;
+}
+
+/**
+ * Carrera rápida (objetivo <5 s): Pl@ntNet y la cascada ya van en
+ * paralelo; aquí los proveedores de la cascada también corren a la vez
+ * en oleadas de 3 con timeout de 4,5 s, en vez de en serie (antes:
+ * Gemini falla 15 s + OpenRouter 15 s + Cloudflare = 42 s medidos).
+ * Salida temprana en cuanto una mirada cierra especie y Pl@ntNet
+ * acuerda; si nadie cierra, gana la mejor respuesta de la oleada.
+ */
+async function runRace(
+  providers: ProviderName[],
+  input: ProviderCall,
+  attempts: DiagnosisAttempt[],
+  plantNetPromise: Promise<PlantNetResult | null>,
+): Promise<{ data: any; provider: ProviderName; model: string } | null> {
+  const rank: Record<string, number> = { gemini: 6, openrouter: 5, cloudflare: 4, zai: 3, groq: 2, cerebras: 1, sambanova: 0 };
+  const scoreOf = (r: { data: any; provider: ProviderName }) => {
+    const c = extractCropCandidates(r.data);
+    let score = (rank[r.provider] || 0) + (c[0]?.probability || 0) * 50;
+    if (wouldCloseSpecies(r.data)) score += 100;
+    if (r.data?.is_plant === false) score += 80;
+    if (r.data?.image_quality && r.data.image_quality !== 'ok') score += 40;
+    return score;
+  };
+  for (let wave = 0; wave < providers.length; wave += 3) {
+    const batch = providers.slice(wave, wave + 3);
+    const results: { data: any; provider: ProviderName; model: string }[] = [];
+    let plantNet: PlantNetResult | null | undefined;
+    plantNetPromise.then((pn) => { plantNet = pn; });
+    await new Promise<void>((resolve) => {
+      let pending = batch.length;
+      const timer = setTimeout(resolve, PROVIDER_TIMEOUT_MS + 300);
+      const done = () => { if (--pending <= 0) { clearTimeout(timer); resolve(); } };
+      for (const provider of batch) {
+        PROVIDERS[provider](input).then((result) => {
+          attempts.push({ provider, model: result.model, ok: true });
+          const entry = { ...result, provider };
+          results.push(entry);
+          const top = extractCropCandidates(entry.data)[0];
+          const agrees = plantNet && top && sameSpecies(plantNet.candidates[0].crop, top.crop);
+          if ((wouldCloseSpecies(entry.data) && agrees) ||
+              (entry.data?.is_plant === false && plantNet === null)) {
+            clearTimeout(timer); resolve(); return;
+          }
+          done();
+        }, (error: any) => {
+          attempts.push({ provider, model: 'configured-model', ok: false,
+            status: error?.status, error: String(error?.message || error).slice(0, 200) });
+          done();
+        });
+      }
+    });
+    if (results.length > 0) {
+      results.sort((a, b) => scoreOf(b) - scoreOf(a));
+      return results[0];
+    }
+    if (remainingMs(input.deadline, PROVIDER_TIMEOUT_MS) < 1_500) break;
   }
   return null;
 }
@@ -615,7 +675,7 @@ export async function diagnoseWithFreeProviders(
     : Promise.resolve(null);
   const [plantNet, first] = await Promise.all([
     plantNetPromise,
-    runCascade(providers, { ...input, mode: 'diagnosis', deadline }, attempts),
+    runRace(providers, { ...input, mode: 'diagnosis', deadline }, attempts, plantNetPromise),
   ]);
   if (!first) {
     const summary = attempts
