@@ -183,13 +183,20 @@ try {
   assert.equal(r.treatments, null);
   console.log('PASS sin segunda confirmación -> abstención');
 
-  // --- Segunda mirada débil (acuerda pero 0,80): el mínimo manda.
+  // --- Segunda mirada acuerda con 0,80 (probabilidades no calibradas
+  // entre proveedores): el acuerdo confirma, manda la primera mirada.
   r = gate(strong(), {
     secondLook: { ...secondMango, crop_candidates: [{ crop: 'mango', probability: 0.8 }, { crop: 'cacao', probability: 0.1 }] },
   });
+  assert.equal(r.diagnosis_status, 'diagnostico');
+  assert.equal(r.crop_detected, 'Mango');
+  console.log('PASS segunda mirada acuerda 0,80 -> confirma especie Mango');
+  // Segunda mirada que duda (<0,5) no confirma: abstención.
+  r = gate(strong(), {
+    secondLook: { ...secondMango, crop_candidates: [{ crop: 'mango', probability: 0.4 }, { crop: 'cacao', probability: 0.35 }] },
+  });
   assert.equal(r.diagnosis_status, 'abstencion_especie');
-  assert.equal(r.species_confidence, 0.8);
-  console.log('PASS segunda mirada 0,80 -> especie efectiva 0,80, abstención');
+  console.log('PASS segunda mirada duda 0,40 -> abstención');
 
   // --- Condición < 0,75: especie sí, enfermedad no, sin dosis.
   r = gate(strong({ condition_confidence: 0.7, confidence: 0.7 }));

@@ -363,8 +363,14 @@ function configuredProviders(): ProviderName[] {
     .map((value) => value.trim().toLowerCase())
     .filter((value): value is ProviderName => value in PROVIDERS);
 
-  // Sin clave se salta sin error; sin duplicados (nunca reintentar el mismo).
-  return Array.from(new Set(requested)).filter(hasCredentials);
+  // Sin clave se salta sin error; sin duplicados. Orden de calidad de
+  // visión probado en campo (dic-2026): Gemini cierra especie con
+  // confianza calibrada; Cloudflare Llama-4-Scout acierta el candidato
+  // pero declara 0,6-0,8 y como primera mirada dejaba todo en
+  // abstención. El orden de entorno ya no manda sobre esta evidencia.
+  const preferred: ProviderName[] = ['gemini', 'openrouter', 'cloudflare', 'zai', 'groq', 'cerebras', 'sambanova'];
+  const configured = Array.from(new Set(requested)).filter(hasCredentials);
+  return preferred.filter((p) => configured.includes(p));
 }
 
 /** Primera respuesta válida de la cascada, saltando proveedores excluidos. */

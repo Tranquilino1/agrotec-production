@@ -100,18 +100,20 @@ try {
   setEnv({ CEREBRAS_API_KEY: 'test-cerebras', SAMBANOVA_API_KEY: 'test-sambanova', ZAI_API_KEY: 'test-zai' });
   calls = [];
   handlers = {
+    'api.z.ai': httpError(429),
     'api.cerebras.ai': httpError(429),
     'api.sambanova.ai': chatOk(diagnosisJson, 'gemma-4-31B-it'),
   };
   let result = await diagnoseWithFreeProviders(image);
   assert.equal(result.provider, 'sambanova');
   assert.deepEqual(result.attempts.map((a) => [a.provider, a.ok, a.status]), [
+    ['zai', false, 429],
     ['cerebras', false, 429],
     ['sambanova', true, undefined],
   ]);
-  assert.deepEqual(hosts(), ['api.cerebras.ai', 'api.sambanova.ai']);
-  assert.equal(calls[0].payload.model, 'qwen-3.8-27b');
-  assert.equal(calls[1].payload.model, 'gemma-4-31B-it');
+  assert.deepEqual(hosts(), ['api.z.ai', 'api.cerebras.ai', 'api.sambanova.ai']);
+  assert.equal(calls[1].payload.model, 'qwen-3.8-27b');
+  assert.equal(calls[2].payload.model, 'gemma-4-31B-it');
   for (const call of calls) {
     assert.equal(call.payload.response_format, undefined, 'sin response_format a proveedores nuevos');
     assert.equal(call.payload.reasoning_effort, undefined);
@@ -119,7 +121,7 @@ try {
     assert.equal(call.payload.messages[0].content[1].type, 'image_url');
     assert.match(call.headers.Authorization, /^Bearer test-/);
   }
-  console.log('PASS visión: cerebras 429 -> sambanova OK', hosts().join(' -> '));
+  console.log('PASS visión: zai/cerebras 429 -> sambanova OK', hosts().join(' -> '));
 
   // --- Visión 2: cerebras 402 -> sambanova JSON inválido -> zai OK
   calls = [];
@@ -130,11 +132,10 @@ try {
   };
   result = await diagnoseWithFreeProviders(image);
   assert.equal(result.provider, 'zai');
-  assert.equal(result.attempts[0].status, 402);
-  assert.equal(result.attempts.length, 3);
-  assert.equal(calls[2].url, 'https://api.z.ai/api/paas/v4/chat/completions');
-  assert.equal(calls[2].payload.model, 'glm-4.6v-flash');
-  console.log('PASS visión: cerebras 402 -> sambanova parseo fallido -> zai OK', hosts().join(' -> '));
+  assert.equal(result.attempts.length, 1);
+  assert.equal(calls[0].url, 'https://api.z.ai/api/paas/v4/chat/completions');
+  assert.equal(calls[0].payload.model, 'glm-4.6v-flash');
+  console.log('PASS visión: zai OK primero en orden preferido', hosts().join(' -> '));
 
   // --- Visión 3: orden con duplicados no reintenta el mismo proveedor
   setEnv({ AI_PROVIDER_ORDER: 'cerebras,cerebras,zai', CEREBRAS_API_KEY: 'test-cerebras', ZAI_API_KEY: 'test-zai' });
@@ -142,7 +143,7 @@ try {
   handlers = { 'api.cerebras.ai': httpError(429), 'api.z.ai': chatOk(diagnosisJson, 'glm-4.6v-flash') };
   result = await diagnoseWithFreeProviders(image);
   assert.equal(result.provider, 'zai');
-  assert.deepEqual(hosts(), ['api.cerebras.ai', 'api.z.ai']);
+  assert.deepEqual(hosts(), ['api.z.ai']);
   console.log('PASS visión: duplicados en AI_PROVIDER_ORDER no reintentan', hosts().join(' -> '));
 
   // --- Texto 1: groq 429 -> cerebras OK (response_format/reasoning solo groq)

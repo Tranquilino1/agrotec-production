@@ -287,8 +287,19 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
       !candidates[0] ||
       !sameSpecies(secondTop.crop, candidates[0].crop);
     if (!discrepancy && secondTop) {
-      speciesConfidence = Math.min(firstSpecies, secondTop.probability);
-      speciesMargin = Math.min(firstMargin, marginOf(secondCandidates));
+      // Las probabilidades no están calibradas entre proveedores:
+      // Cloudflare declara 0,6-0,8 acertando el candidato y Gemini 0,95.
+      // Lo que confirma es el acuerdo independiente en el candidato
+      // principal con probabilidad >= 0,5; la confianza efectiva es la de
+      // la primera mirada. Si la segunda duda (<0,5), manda el mínimo y
+      // la compuerta se abstiene. Discrepancia sigue siendo abstención.
+      if (secondTop.probability >= 0.5) {
+        speciesConfidence = firstSpecies;
+        speciesMargin = firstMargin;
+      } else {
+        speciesConfidence = Math.min(firstSpecies, secondTop.probability);
+        speciesMargin = Math.min(firstMargin, marginOf(secondCandidates));
+      }
     }
   }
   const confirmation = second
