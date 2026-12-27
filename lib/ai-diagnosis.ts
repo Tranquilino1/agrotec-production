@@ -46,10 +46,21 @@ export type DiagnosisProviderResult = {
   secondLookStatus: 'completed' | 'unavailable' | 'not_needed';
 };
 
-// Timeout por intento (no por cascada): con hasta 7 proveedores, 45 s por
-// intento haría esperar minutos al agricultor. 25 s basta para visión y el
-// failover pasa al siguiente proveedor sin reintentar el mismo.
-const PROVIDER_TIMEOUT_MS = 25_000;
+// Presupuesto total de la función (Vercel Hobby corta a los 60 s): el
+// 2026-12-27 dos escaneos reales murieron por timeout de función porque
+// Pl@ntNet (25 s) + cascada en serie (25 s/proveedor, varios modelos por
+// proveedor) superaba los 60 s y la app lo mostraba como «Sin internet».
+// Ahora: deadline global de 50 s, Pl@ntNet y cascada EN PARALELO, timeout
+// por intento acotado por el tiempo restante y sin empezar intentos que
+// ya no caben. La respuesta llega siempre antes del corte de Vercel.
+const PROVIDER_TIMEOUT_MS = 15_000;
+const PLANTNET_TIMEOUT_MS = 12_000;
+const TOTAL_BUDGET_MS = 50_000;
+
+function remainingMs(deadline: number | undefined, cap: number): number {
+  if (!deadline) return cap;
+  return Math.max(0, Math.min(cap, deadline - Date.now()));
+}
 
 type ParseMode = 'diagnosis' | 'species';
 
@@ -91,9 +102,9 @@ function parseDiagnosisJson(text: string, mode: ParseMode = 'diagnosis'): any {
   return parsed;
 }
 
-async function fetchJson(url: string, init: RequestInit): Promise<any> {
+async function fetchJson(url: string, init: RequestInit, timeoutMs: number = PROVIDER_TIMEOUT_MS): Promise<any> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(url, { ...init, signal: controller.signal });
     const body = await response.text();
@@ -195,7 +206,7 @@ function extractContent(json: any): string {
   throw new Error('Respuesta sin contenido de texto');
 }
 
-type ProviderCall = DiagnosisInput & { mode?: ParseMode; maxTokens?: number };
+type ProviderCall = DiagnosisInput & { mode?: ParseMode; maxTokens?: number; deadline?: number };
 
 async function callOpenAiCompatible(
   provider: OpenAiCompatibleProvider,
@@ -216,10 +227,11 @@ async function callOpenAiCompatible(
   ].filter(Boolean)));
   let lastError: any = null;
   for (const model of models) {
+  if (remainingMs(input.deadline, PROVIDER_TIMEOUT_MS) < 3_000) break;
   try {
   const payload: Record<string, unknown> = {
     model,
-    ...(provider === 'openrouter' ? { models } : {}),
+    ...(provider === 'openrouter' ? { models: models.slice(0, 3) } : {}),
     temperature: 0.1,
     max_tokens: input.maxTokens ?? 1800,
     ...(config.jsonObject ? { response_format: { type: 'json_object' } } : {}),
@@ -255,7 +267,7 @@ async function callOpenAiCompatible(
         : {}),
     },
     body: JSON.stringify(payload),
-  });
+  }, remainingMs(input.deadline, PROVIDER_TIMEOUT_MS));
 
   return { data: parseDiagnosisJson(extractContent(json), input.mode), model: json?.model || model };
   } catch (error: any) {
@@ -290,7 +302,7 @@ async function callGemini(input: ProviderCall): Promise<{ data: any; model: stri
       { inlineData: { data: input.base64Image, mimeType: input.mimeType } },
     ]),
     new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Tiempo agotado')), PROVIDER_TIMEOUT_MS),
+      setTimeout(() => reject(new Error('Tiempo agotado')), remainingMs(input.deadline, PROVIDER_TIMEOUT_MS)),
     ),
   ]);
   return { data: parseDiagnosisJson(result.response.text(), input.mode), model };
@@ -305,6 +317,7 @@ async function callCloudflare(input: ProviderCall): Promise<{ data: any; model: 
   const cfModels = Array.from(new Set([process.env.CLOUDFLARE_MODEL, '@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/qwen/qwen3.8-27b'].filter(Boolean))) as string[];
   let cfError: any = null;
   for (const model of cfModels) {
+  if (remainingMs(input.deadline, PROVIDER_TIMEOUT_MS) < 3_000) break;
   try {
   const json = await fetchJson(
     `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`,
@@ -328,6 +341,7 @@ async function callCloudflare(input: ProviderCall): Promise<{ data: any; model: 
         max_tokens: input.maxTokens ?? 1800,
       }),
     },
+    remainingMs(input.deadline, PROVIDER_TIMEOUT_MS),
   );
   const content = json?.result?.response ?? json?.result?.choices?.[0]?.message?.content;
   if (typeof content !== 'string') throw new Error('Respuesta de Cloudflare sin texto');
@@ -389,6 +403,9 @@ async function runCascade(
     // La segunda mirada se acota en intentos: cada timeout son 25 s y el
     // agricultor no puede esperar minutos por una confirmación.
     if (maxAttempts !== undefined && tried >= maxAttempts) break;
+    // No empezar un proveedor si ya no cabe en el presupuesto: mejor
+    // responder abstención honesta que morir por timeout de función.
+    if (remainingMs(input.deadline, PROVIDER_TIMEOUT_MS) < 4_000) break;
     tried += 1;
     try {
       const result = await PROVIDERS[provider](input);
@@ -488,7 +505,7 @@ const PLANTNET_ORGANS: Record<string, string> = {
   unknown: 'auto',
 };
 
-async function callPlantNet(input: DiagnosisInput): Promise<PlantNetResult> {
+async function callPlantNet(input: DiagnosisInput & { deadline?: number }): Promise<PlantNetResult> {
   const apiKey = cleanKey(process.env.PLANTNET_API_KEY);
   if (!apiKey) throw new Error('Falta PLANTNET_API_KEY');
   const organ = PLANTNET_ORGANS[input.organ || 'unknown'] || 'auto';
@@ -502,7 +519,7 @@ async function callPlantNet(input: DiagnosisInput): Promise<PlantNetResult> {
   form.append('organs', organ);
   const project = (process.env.PLANTNET_PROJECT || 'all').trim() || 'all';
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), remainingMs(input.deadline, PLANTNET_TIMEOUT_MS));
   try {
     const response = await fetch(
       `https://my-api.plantnet.org/v2/identify/${encodeURIComponent(project)}?api-key=${encodeURIComponent(apiKey)}&lang=es`,
@@ -570,29 +587,36 @@ export async function diagnoseWithFreeProviders(
   }
 
   const attempts: DiagnosisAttempt[] = [];
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
 
-  // 1) Pl@ntNet primero (prioridad de especie). Si no hay clave, sin
-  // cuota (429), rechaza no-planta (404) o falla, se registra el intento
-  // y rota la cascada por prioridad/veracidad como hasta ahora.
-  let plantNet: PlantNetResult | null = null;
-  if (cleanKey(process.env.PLANTNET_API_KEY)) {
-    try {
-      plantNet = await callPlantNet(input);
-      attempts.push({ provider: 'plantnet', model: 'plantnet-identify', ok: true });
-    } catch (error: any) {
-      attempts.push({
-        provider: 'plantnet', model: 'plantnet-identify', ok: false,
-        status: error?.status,
-        error: String(error?.message || error).slice(0, 200),
-      });
-      console.warn('[Agrotec AI] Pl@ntNet no disponible; rota cascada', {
-        status: error?.status,
-      });
-    }
-  }
-
-  // 2) Cascada IA: enfermedad, calidad, is_plant y tratamiento.
-  const first = await runCascade(providers, { ...input, mode: 'diagnosis' }, attempts);
+  // 1) Pl@ntNet (prioridad de especie) y 2) cascada IA (enfermedad,
+  // calidad, is_plant, tratamiento) EN PARALELO: la fusión necesita
+  // ambos, pero en serie sumaban timeouts y la función moría a los 60 s.
+  // Si Pl@ntNet no tiene clave/cuota (429), rechaza no-planta (404) o
+  // falla, se registra el intento y manda la cascada como hasta ahora.
+  const plantNetPromise: Promise<PlantNetResult | null> = cleanKey(process.env.PLANTNET_API_KEY)
+    ? callPlantNet({ ...input, deadline }).then(
+        (result) => {
+          attempts.push({ provider: 'plantnet', model: 'plantnet-identify', ok: true });
+          return result;
+        },
+        (error: any) => {
+          attempts.push({
+            provider: 'plantnet', model: 'plantnet-identify', ok: false,
+            status: error?.status,
+            error: String(error?.message || error).slice(0, 200),
+          });
+          console.warn('[Agrotec AI] Pl@ntNet no disponible; rota cascada', {
+            status: error?.status,
+          });
+          return null;
+        },
+      )
+    : Promise.resolve(null);
+  const [plantNet, first] = await Promise.all([
+    plantNetPromise,
+    runCascade(providers, { ...input, mode: 'diagnosis', deadline }, attempts),
+  ]);
   if (!first) {
     const summary = attempts
       .map((attempt) => `${attempt.provider}${attempt.status ? ` HTTP ${attempt.status}` : ''}`)
@@ -664,7 +688,7 @@ export async function diagnoseWithFreeProviders(
   if (input.speciesPrompt && wouldCloseSpecies(first.data)) {
     const second = await runParallel(
       providers.filter((p) => p !== first.provider),
-      { ...input, prompt: input.speciesPrompt, mode: 'species', maxTokens: 500 },
+      { ...input, prompt: input.speciesPrompt, mode: 'species', maxTokens: 500, deadline },
       attempts,
     );
     if (second) {
