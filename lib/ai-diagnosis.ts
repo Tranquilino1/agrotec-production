@@ -385,7 +385,7 @@ function configuredProviders(): ProviderName[] {
   // confianza calibrada; Cloudflare Llama-4-Scout acierta el candidato
   // pero declara 0,6-0,8 y como primera mirada dejaba todo en
   // abstención. El orden de entorno ya no manda sobre esta evidencia.
-  const preferred: ProviderName[] = ['gemini', 'groq', 'openrouter', 'cloudflare', 'zai', 'cerebras', 'sambanova'];
+  const preferred: ProviderName[] = ['groq', 'gemini', 'openrouter', 'cloudflare', 'zai', 'cerebras', 'sambanova'];
   const configured = Array.from(new Set(requested)).filter(hasCredentials);
   return preferred.filter((p) => configured.includes(p));
 }
@@ -443,7 +443,7 @@ async function runRace(
   attempts: DiagnosisAttempt[],
   plantNetPromise: Promise<PlantNetResult | null>,
 ): Promise<{ data: any; provider: ProviderName; model: string } | null> {
-  const rank: Record<string, number> = { gemini: 6, openrouter: 5, cloudflare: 4, zai: 3, groq: 2, cerebras: 1, sambanova: 0 };
+  const rank: Record<string, number> = { groq: 60, gemini: 6, openrouter: 5, cloudflare: 4, zai: 3, cerebras: 1, sambanova: 0 }; // Groq vision verificado en campo: si responde, su mirada gana la carrera
   const scoreOf = (r: { data: any; provider: ProviderName }) => {
     const c = extractCropCandidates(r.data);
     let score = (rank[r.provider] || 0) + (c[0]?.probability || 0) * 50;
@@ -519,6 +519,12 @@ async function runParallel(
       throw error;
     }
   });
+  // Segunda mirada: Groq verificado manda sobre el mas rapido (Cloudflare
+  // cerro cebolla/ajo sobre hoja seca); solo si Groq falla gana otro.
+  const groqIdx = providers.indexOf('groq');
+  if (groqIdx >= 0) {
+    try { return await tries[groqIdx]; } catch { /* rota */ }
+  }
   try {
     return await Promise.any(tries);
   } catch {
