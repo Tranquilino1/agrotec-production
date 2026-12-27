@@ -41,7 +41,8 @@ export type DiagnosisStatus =
   | 'abstencion_especie'
   | 'abstencion_condicion'
   | 'abstencion_discrepancia'
-  | 'abstencion_sin_confirmacion';
+  | 'abstencion_sin_confirmacion'
+  | 'especie_identificada';
 
 export type ImageQuality = 'ok' | 'borrosa' | 'oscura' | 'lejos' | 'no_planta' | 'desconocida';
 export type PlantPart = 'leaf' | 'fruit' | 'stem' | 'flower' | 'whole_plant' | 'none' | 'unknown';
@@ -183,6 +184,7 @@ function abstentionBase(args: {
   secondLook: any;
   cropDetected?: string | null;
   scientificName?: string | null;
+  confidence?: number;
 }): any {
   const cropDetected = args.cropDetected ?? null;
   return {
@@ -207,7 +209,7 @@ function abstentionBase(args: {
     severity_percentage: 0,
     // Sin diagnóstico entregado, la confianza legada es 0: la app 3.16.22
     // se abstiene sola por debajo del 60 % y no muestra enfermedad ni dosis.
-    confidence: 0,
+    confidence: args.confidence ?? 0,
     species_confidence: Number(args.speciesConfidence.toFixed(3)),
     species_margin: Number(args.speciesMargin.toFixed(3)),
     condition_confidence: Number(args.conditionConfidence.toFixed(3)),
@@ -411,6 +413,29 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
     });
   }
 
+  // --- Especie clara aunque enfermedad no (Aris 2026-12-27): candidato
+  // dominante >=0,70 con margen >=0,35 y acuerdo de segunda mirada/
+  // Pl@ntNet, o dominante unico >=0,90 margen >=0,50, cierra SOLO especie.
+  // Enfermedad y dosis siguen sin inventarse.
+  const dominantClear = firstSpecies >= 0.7 && firstMargin >= 0.35;
+  const singleDominant = firstSpecies >= 0.9 && firstMargin >= 0.5;
+  if (candidates[0] && dominantClear && (second || singleDominant) &&
+      speciesConfidence < GATE_THRESHOLDS.species) {
+    return abstentionBase({
+      ...common,
+      status: 'especie_identificada',
+      isPlant,
+      quality,
+      part,
+      conditionLabel: 'Enfermedad no asegurada',
+      description: `${candidates[0].crop}. Enfermedad no asegurada: repite la foto de la parte afectada.`,
+      reason: 'especie_clara_sin_enfermedad',
+      cropDetected: candidates[0].crop,
+      scientificName: text(raw.scientific_name, 120) || null,
+      confidence: Math.max(firstSpecies, speciesConfidence),
+    });
+  }
+
   // --- Umbral de especie (confianza efectiva y margen).
   if (speciesConfidence < GATE_THRESHOLDS.species || speciesMargin < GATE_THRESHOLDS.speciesMargin) {
     const topNames = candidates.slice(0, 2).map((c) => c.crop);
@@ -430,7 +455,7 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
   }
 
   // --- Especie que pasaría, pero sin segunda confirmación: abstención.
-  if (requireSecondLook && !second) {
+  if (requireSecondLook && !second && !singleDominant) {
     return abstentionBase({
       ...common,
       status: 'abstencion_sin_confirmacion',

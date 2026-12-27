@@ -276,7 +276,7 @@ async function callOpenAiCompatible(
     // 429/402/403 de cuota o pago: otro modelo del mismo proveedor rara
     // vez lo resuelve y quema tiempo; se pasa al siguiente proveedor.
     // OpenRouter ya enruta entre `models` en una sola llamada.
-    if (provider === 'openrouter' || [402, 403, 429].includes(error?.status)) break;
+    if (provider === 'openrouter' || [402, 403].includes(error?.status) || (error?.status === 429 && provider !== 'groq')) break;
   }
   }
   throw lastError || new Error(`Sin modelo de visión disponible en ${provider}`);
