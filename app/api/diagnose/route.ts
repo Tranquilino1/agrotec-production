@@ -103,7 +103,9 @@ export async function POST(req: NextRequest) {
     // Auto-recorte del sujeto (fruto/hoja) antes de identificar: encaja
     // la planta y quita mano/suelo/fondo que confundían a los modelos.
     const startedAt = Date.now();
-    const cropped = await autoCropSubject(buffer);
+    const cropped = isDemo && formData.get('auto_crop') === 'false'
+      ? { buffer: await sharp(buffer).rotate().resize({ width: 1024, height: 1024, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 86 }).toBuffer(), applied: false, bbox: null }
+      : await autoCropSubject(buffer);
     let aiBuffer: Buffer = cropped.buffer;
     const base64Image = aiBuffer.toString('base64');
     const mimeType = 'image/jpeg';
