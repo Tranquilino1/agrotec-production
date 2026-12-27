@@ -15,8 +15,10 @@
  *  - Enfermedad (o «sano») solo con especie >= 0,85 y condición >= 0,75.
  *  - Dosis química solo con especie >= 0,85 y condición >= 0,85.
  *  - Doble mirada: la especie la confirma un segundo proveedor distinto;
- *    si discrepa, o si no se pudo confirmar, abstención. La confianza de
- *    especie efectiva es el mínimo de las dos miradas.
+ *    si discrepa, o si no se pudo confirmar, abstención. Acuerdo del
+ *    candidato principal de Pl@ntNet con una cascada >= 0,85 confirma la
+ *    especie aunque el score Pl@ntNet sea bajo (sus scores no están
+ *    calibrados como los de un LLM); enfermedad y dosis no se rebajan.
  *
  * Compatibilidad: los campos nuevos son aditivos. En abstención/no-planta
  * `crop_detected` es null (nunca una especie inventada), `confidence` es 0
@@ -293,7 +295,18 @@ export function applyDiagnosisGate(raw: any, options: GateOptions = {}): any | n
       // principal con probabilidad >= 0,5; la confianza efectiva es la de
       // la primera mirada. Si la segunda duda (<0,5), manda el mínimo y
       // la compuerta se abstiene. Discrepancia sigue siendo abstención.
-      if (secondTop.probability >= 0.5) {
+      // Excepción Pl@ntNet (2026-12-27, prueba real cacao): su score es
+      // una similitud botánica repartida entre muchas especies —0,304
+      // siendo el candidato principal correcto—, no una confianza LLM.
+      // Si su candidato principal coincide con una cascada >= 0,85, el
+      // acuerdo de dos sistemas independientes confirma la especie y la
+      // confianza efectiva es la de la cascada. No rebaja enfermedad
+      // (>= 0,75) ni dosis química (>= 0,85), y una discrepancia de
+      // Pl@ntNet sigue absteniendo arriba.
+      const plantNetAgreement =
+        options.secondLookProvider === 'plantnet' &&
+        firstSpecies >= GATE_THRESHOLDS.species;
+      if (secondTop.probability >= 0.5 || plantNetAgreement) {
         speciesConfidence = firstSpecies;
         speciesMargin = firstMargin;
       } else {

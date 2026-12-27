@@ -403,6 +403,66 @@ try {
   assert.equal(r.crop_detected, 'Mango');
   console.log('PASS Pl@ntNet prioritario cierra Mango, enfermedad de cascada');
 
+  // Acuerdo Pl@ntNet (score bajo, candidato principal) + cascada >=0,85
+  // confirma especie: caso real cacao 0,304 + Gemini 0,95 (2026-12-27).
+  setEnv({ CEREBRAS_API_KEY: 'mock', PLANTNET_API_KEY: 'mock-plantnet' });
+  calls = [];
+  handlers = {
+    'my-api.plantnet.org': () => ({ status: 200, body: { results: [
+      { score: 0.304, species: { scientificNameWithoutAuthor: 'Theobroma cacao', commonNames: ['Cacao'] } },
+      { score: 0.201, species: { scientificNameWithoutAuthor: 'Mangifera indica', commonNames: ['Mango'] } },
+    ] } }),
+    'api.cerebras.ai': chatOk(JSON.stringify(strong({
+      crop_candidates: [{ crop: 'Cacao', probability: 0.95 }, { crop: 'Mango', probability: 0.03 }],
+      crop_detected: 'Cacao',
+      scientific_name: 'Theobroma cacao',
+      condition_detected: 'Antracnosis',
+      condition_confidence: 0.9,
+      confidence: 0.9,
+    })), 'mock-cerebras'),
+  };
+  result = await diagnoseWithFreeProviders({ ...input, organ: 'fruit' });
+  assert.equal(result.secondLook.provider, 'plantnet');
+  r = applyDiagnosisGate(result.data, { secondLook: result.secondLook.data, secondLookProvider: 'plantnet' });
+  assert.equal(r.diagnosis_status, 'diagnostico');
+  assert.equal(r.crop_detected, 'Cacao');
+  assert.equal(r.species_confidence, 0.95);
+  console.log('PASS acuerdo Pl@ntNet 0,304 + cascada 0,95 confirma Cacao');
+
+  // Ese acuerdo NO rebaja enfermedad ni dosis: condición 0,80 diagnostica
+  // sin dosis química y condición 0,70 se abstiene de enfermedad.
+  const pnLowCacao = {
+    is_plant: true, plant_part_visible: 'fruit', image_quality: 'ok',
+    crop_candidates: [{ crop: 'Cacao', probability: 0.304 }, { crop: 'Mango', probability: 0.201 }],
+    crop_detected: null,
+  };
+  const cacaoRaw = (condition) => strong({
+    crop_candidates: [{ crop: 'Cacao', probability: 0.95 }, { crop: 'Mango', probability: 0.03 }],
+    crop_detected: 'Cacao', scientific_name: 'Theobroma cacao',
+    condition_confidence: condition, confidence: condition,
+  });
+  r = applyDiagnosisGate(cacaoRaw(0.8), { secondLook: pnLowCacao, secondLookProvider: 'plantnet' });
+  assert.equal(r.diagnosis_status, 'diagnostico');
+  assert.notEqual(r.treatments.chemical_commercial.dosage_backpack_15L, 'DOSIS_QUIMICA_DE_PRUEBA');
+  r = applyDiagnosisGate(cacaoRaw(0.7), { secondLook: pnLowCacao, secondLookProvider: 'plantnet' });
+  assert.equal(r.diagnosis_status, 'abstencion_condicion');
+  assert.equal(r.crop_detected, 'Cacao');
+  assert.equal(r.treatments, null);
+  console.log('PASS acuerdo Pl@ntNet no rebaja umbrales enfermedad/dosis');
+
+  // Discrepancia fuerte Pl@ntNet sigue absteniendo aunque cascada >=0,85.
+  r = applyDiagnosisGate(cacaoRaw(0.9), {
+    secondLook: {
+      is_plant: true, plant_part_visible: 'fruit', image_quality: 'ok',
+      crop_candidates: [{ crop: 'Mango', probability: 0.9 }, { crop: 'Cacao', probability: 0.05 }],
+      crop_detected: 'Mango',
+    },
+    secondLookProvider: 'plantnet',
+  });
+  assert.equal(r.diagnosis_status, 'abstencion_discrepancia');
+  assert.equal(r.crop_detected, null);
+  console.log('PASS discrepancia fuerte Pl@ntNet -> abstención');
+
   // Pl@ntNet sin cuota 429 -> rota cascada y doble mirada normal.
   setEnv({ CEREBRAS_API_KEY: 'mock', SAMBANOVA_API_KEY: 'mock', PLANTNET_API_KEY: 'mock-plantnet' });
   calls = [];
