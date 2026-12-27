@@ -384,7 +384,7 @@ function configuredProviders(): ProviderName[] {
   // confianza calibrada; Cloudflare Llama-4-Scout acierta el candidato
   // pero declara 0,6-0,8 y como primera mirada dejaba todo en
   // abstención. El orden de entorno ya no manda sobre esta evidencia.
-  const preferred: ProviderName[] = ['gemini', 'openrouter', 'cloudflare', 'zai', 'groq', 'cerebras', 'sambanova'];
+  const preferred: ProviderName[] = ['gemini', 'groq', 'openrouter', 'cloudflare', 'zai', 'cerebras', 'sambanova'];
   const configured = Array.from(new Set(requested)).filter(hasCredentials);
   return preferred.filter((p) => configured.includes(p));
 }

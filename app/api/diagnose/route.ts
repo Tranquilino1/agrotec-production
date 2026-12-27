@@ -216,6 +216,7 @@ Responde ÚNICAMENTE con un JSON válido:
     let usedLocalModel = false;
     let secondLook: { data: any; provider: string; model: string } | null = null;
     let secondLookStatus: string = 'not_needed';
+    let aiAttempts: any[] = [];
     try {
       if (forceLocal) throw new Error('force_local (verificación del modelo local)');
       const aiResult = await diagnoseWithFreeProviders({
@@ -230,6 +231,7 @@ Responde ÚNICAMENTE con un JSON válido:
       aiModel = aiResult.model;
       secondLook = aiResult.secondLook;
       secondLookStatus = aiResult.secondLookStatus;
+      aiAttempts = aiResult.attempts || [];
     } catch (aiError: any) {
       // Último fallback: modelo local alojado en Vercel (sin cuota ni claves).
       try {
@@ -290,6 +292,7 @@ Responde ÚNICAMENTE con un JSON válido:
         second_look_model: secondLook?.model ?? null,
         auto_crop: cropped.applied,
         elapsed_ms: Date.now() - startedAt,
+        ...(isDemo ? { attempts: aiAttempts } : {}),
       });
     }
 
@@ -394,6 +397,7 @@ Responde ÚNICAMENTE con un JSON válido:
       second_look_model: secondLook?.model ?? null,
       auto_crop: cropped.applied,
       elapsed_ms: Date.now() - startedAt,
+        ...(isDemo ? { attempts: aiAttempts } : {}),
     });
 
   } catch (error: any) {
