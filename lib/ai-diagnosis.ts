@@ -44,6 +44,7 @@ export type DiagnosisProviderResult = {
    * o especie bajo umbral) y no se gasta cuota en confirmar una abstención.
    */
   secondLookStatus: 'completed' | 'unavailable' | 'not_needed';
+  plantNetCandidates?: { crop: string; probability: number }[] | null;
 };
 
 // Presupuesto total de la función (Vercel Hobby corta a los 60 s): el
@@ -723,7 +724,7 @@ export async function diagnoseWithFreeProviders(
         ? { data: cascadeSpeciesData, provider: first.provider, model: first.model }
         : { data: plantNetSpeciesData(plantNet, part), provider: 'plantnet', model: 'plantnet-identify' };
       secondLookStatus = 'completed';
-      return { ...first, attempts, secondLook, secondLookStatus };
+      return { ...first, attempts, secondLook, secondLookStatus, plantNetCandidates: plantNet?.candidates ?? null };
     }
     // Pl@ntNet no cierra solo: si la cascada cerraría y Pl@ntNet acuerda
     // en el candidato principal, Pl@ntNet confirma como segunda mirada
@@ -737,7 +738,7 @@ export async function diagnoseWithFreeProviders(
           model: 'plantnet-identify',
         };
         secondLookStatus = 'completed';
-        return { ...first, attempts, secondLook, secondLookStatus };
+        return { ...first, attempts, secondLook, secondLookStatus, plantNetCandidates: plantNet?.candidates ?? null };
       }
     }
   }
@@ -760,5 +761,5 @@ export async function diagnoseWithFreeProviders(
     }
   }
 
-  return { ...first, attempts, secondLook, secondLookStatus };
+  return { ...first, attempts, secondLook, secondLookStatus, plantNetCandidates: plantNet?.candidates ?? null };
 }
